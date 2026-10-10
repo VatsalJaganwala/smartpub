@@ -20,7 +20,7 @@ class SmartpubChecksConfig {
   final bool promotions;
 
   /// Parse from json Map
-  factory SmartpubChecksConfig.fromJson(Map json) {
+  factory SmartpubChecksConfig.fromJson(Map<dynamic, dynamic> json) {
     return SmartpubChecksConfig(
       unused: json['unused'] as bool? ?? true,
       missing: json['missing'] as bool? ?? true,
@@ -55,14 +55,17 @@ class SmartpubConfig {
   final SmartpubChecksConfig checks;
 
   /// Parse from json Map
-  factory SmartpubConfig.fromJson(Map json) {
+  factory SmartpubConfig.fromJson(Map<dynamic, dynamic> json) {
     return SmartpubConfig(
-      ignore: (json['ignore'] as List?)?.cast<String>() ?? const <String>[],
-      exclude: (json['exclude'] as List?)?.cast<String>() ?? const <String>[],
+      ignore: (json['ignore'] as List<dynamic>?)?.cast<String>() ??
+          const <String>[],
+      exclude: (json['exclude'] as List<dynamic>?)?.cast<String>() ??
+          const <String>[],
       allowPins: json['allow_pins'] as bool? ?? false,
       failOnViolations: json['fail_on_violations'] as bool? ?? true,
       checks: json['checks'] is Map
-          ? SmartpubChecksConfig.fromJson(json['checks'] as Map)
+          ? SmartpubChecksConfig.fromJson(
+              json['checks'] as Map<dynamic, dynamic>)
           : const SmartpubChecksConfig(),
     );
   }

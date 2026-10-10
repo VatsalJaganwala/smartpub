@@ -20,8 +20,10 @@ class PubspecManager {
     }
 
     final String content = await file.readAsString();
-    final Map yaml =
-        Map<dynamic, dynamic>.from(loadYaml(content) ?? <dynamic, dynamic>{});
+    final dynamic yamlData = loadYaml(content);
+    final Map<dynamic, dynamic> yaml = yamlData is Map
+        ? Map<dynamic, dynamic>.from(yamlData)
+        : <dynamic, dynamic>{};
 
     return PubspecData(
       originalContent: content,
@@ -336,7 +338,7 @@ class PubspecData {
     required this.yaml,
   });
   final String originalContent;
-  final Map yaml;
+  final Map<dynamic, dynamic> yaml;
 }
 
 /// Represents a change to be made to dependencies

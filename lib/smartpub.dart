@@ -4,17 +4,8 @@
 /// Flutter project dependencies with intelligent categorization.
 library;
 
-// Core functionality
-export 'core/core.dart';
-
-// Services
-export 'services/services.dart';
-
-// Categorization
 export 'categorization/categorization.dart';
-
-// User Interface
-export 'ui/ui.dart';
-
-// Telemetry
+export 'core/core.dart';
+export 'services/services.dart';
 export 'telemetry/telemetry.dart';
+export 'ui/ui.dart';

@@ -30,15 +30,14 @@ class ApiService {
 
       if (response.statusCode != 200) return <PackageCategory>[];
 
-      final Map<String, dynamic> json = Map<String, dynamic>.from(
-          jsonDecode(response.body) ?? <String, dynamic>{});
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is! Map) return <PackageCategory>[];
+      final dynamic packagesData = decoded['packages'];
+      if (packagesData is! List) return <PackageCategory>[];
 
-      final List<dynamic> packages =
-          List<dynamic>.from(json['packages'] ?? <dynamic>[]);
-
-      return packages
-          .whereType<Map>()
-          .map((dynamic p) =>
+      return packagesData
+          .whereType<Map<dynamic, dynamic>>()
+          .map((Map<dynamic, dynamic> p) =>
               PackageCategory.fromJson(Map<String, dynamic>.from(p)))
           .toList();
     } catch (e) {

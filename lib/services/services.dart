@@ -2,7 +2,7 @@
 ///
 /// This library exports all service classes for SmartPub including
 /// backup, pubspec management, apply operations, and update checking.
-library smartpub.services;
+library;
 
 export 'apply_service.dart';
 export 'backup_service.dart';

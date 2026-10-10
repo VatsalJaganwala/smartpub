@@ -7,8 +7,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
-import 'package:pub_semver/pub_semver.dart';
 import 'package:path/path.dart' as path;
+import 'package:pub_semver/pub_semver.dart';
 import '../core/config.dart';
 
 /// Service for checking and managing SmartPub updates
@@ -37,9 +37,7 @@ class UpdateChecker {
       }
 
       // Fetch from pub.dev if not loaded from cache
-      if (latestVersion == null) {
-        latestVersion = await _fetchLatestVersion();
-      }
+      latestVersion ??= await _fetchLatestVersion();
 
       if (latestVersion == null) {
         return UpdateInfo(
@@ -86,10 +84,10 @@ class UpdateChecker {
           .timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
-        final Map<String, dynamic> jsonData = Map<String, dynamic>.from(
-            jsonDecode(response.body) ?? <String, dynamic>{});
-        final Map<String, dynamic> latest = Map<String, dynamic>.from(
-            jsonData['latest'] ?? <String, dynamic>{});
+        final dynamic decoded = jsonDecode(response.body);
+        if (decoded is! Map) return null;
+        final dynamic latest = decoded['latest'];
+        if (latest is! Map) return null;
         return latest['version']?.toString();
       }
 
@@ -106,8 +104,9 @@ class UpdateChecker {
       if (!cacheFile.existsSync()) return null;
 
       final String content = await cacheFile.readAsString();
-      final Map<String, dynamic> jsonData =
-          Map<String, dynamic>.from(jsonDecode(content) ?? <String, dynamic>{});
+      final dynamic decoded = jsonDecode(content);
+      if (decoded is! Map) return null;
+      final Map<String, dynamic> jsonData = Map<String, dynamic>.from(decoded);
 
       return UpdateInfo.fromJson(jsonData);
     } catch (e) {

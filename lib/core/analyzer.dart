@@ -6,10 +6,10 @@ library;
 
 import 'dart:io';
 
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
-import 'package:glob/glob.dart';
 import '../core/config.dart';
 import '../core/models/dependency_info.dart';
 import '../core/models/smartpub_config.dart';
@@ -31,8 +31,10 @@ class DependencyAnalyzer {
 
     // Parse pubspec.yaml
     final String pubspecContent = await pubspecFile.readAsString();
-    final Map pubspec = Map<dynamic, dynamic>.from(
-        loadYaml(pubspecContent) ?? <dynamic, dynamic>{});
+    final dynamic yamlData = loadYaml(pubspecContent);
+    final Map<dynamic, dynamic> pubspec = yamlData is Map
+        ? Map<dynamic, dynamic>.from(yamlData)
+        : <dynamic, dynamic>{};
 
     // Extract dependencies
     final Map<String, dynamic> dependencies = _extractDependencies(pubspec);
@@ -150,14 +152,14 @@ class DependencyAnalyzer {
   }
 
   /// Extract dependencies from pubspec
-  Map<String, dynamic> _extractDependencies(Map pubspec) {
+  Map<String, dynamic> _extractDependencies(Map<dynamic, dynamic> pubspec) {
     final dynamic deps = pubspec[AnalysisConfig.dependenciesSection];
     if (deps == null || deps is! Map) return <String, dynamic>{};
     return Map<String, dynamic>.from(deps);
   }
 
   /// Extract dev dependencies from pubspec
-  Map<String, dynamic> _extractDevDependencies(Map pubspec) {
+  Map<String, dynamic> _extractDevDependencies(Map<dynamic, dynamic> pubspec) {
     final dynamic deps = pubspec[AnalysisConfig.devDependenciesSection];
     if (deps == null || deps is! Map) return <String, dynamic>{};
     return Map<String, dynamic>.from(deps);

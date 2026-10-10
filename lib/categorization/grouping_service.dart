@@ -315,8 +315,9 @@ Future<Map<String, String>?> loadGroupOverrides() async {
 
   try {
     final String content = await file.readAsString();
-    final Map yaml =
-        Map<dynamic, dynamic>.from(loadYaml(content) ?? <dynamic, dynamic>{});
+    final dynamic yamlData = loadYaml(content);
+    if (yamlData is! Map) return null;
+    final Map<dynamic, dynamic> yaml = yamlData;
 
     final Map<String, String> overrides = <String, String>{};
     for (final dynamic entry in yaml.entries) {

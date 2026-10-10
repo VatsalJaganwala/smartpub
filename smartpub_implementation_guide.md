@@ -546,7 +546,7 @@ SARIF (Static Analysis Results Interchange Format) is the JSON standard used by 
 
 ---
 
-### [ ] Programmatic Dart API
+### [x] Programmatic Dart API
 * **Effort:** M | **Impact:** medium
 * *Export analyser as a typed Dart library*
 

@@ -24,6 +24,8 @@ import 'package:smartpub/ui/interactive_grouping_service.dart';
 import 'package:smartpub/ui/interactive_service.dart';
 import 'package:smartpub/ui/loader.dart';
 
+import 'package:smartpub/ui/menu_selector.dart';
+
 void main(List<String> arguments) async {
   await AppConfig.initialize();
 
@@ -33,11 +35,9 @@ void main(List<String> arguments) async {
 
 /// Main CLI handler
 class SmartPubCLI {
-  SmartPubCLI() {
-    _output = CLIOutput();
-  }
+  SmartPubCLI();
 
-  late final CLIOutput _output;
+  CLIOutput _output = CLIOutput();
 
   /// Run the CLI with given arguments
   Future<void> run(List<String> arguments) async {
@@ -62,8 +62,51 @@ class SmartPubCLI {
         _output = CLIOutput(noColor: true);
       }
 
-      // Get command (default to 'check')
-      final String command = args.rest.isEmpty ? 'check' : args.rest.first;
+      String command = args.rest.isEmpty ? '' : args.rest.first;
+      bool apply = args['apply'] == true;
+      bool interactive = args['interactive'] == true;
+
+      // If user typed `smartpub` without commands in an interactive terminal,
+      // present the arrow-key multi-option selector menu.
+      if (command.isEmpty) {
+        if (stdin.hasTerminal && !apply && !interactive) {
+          final MenuItem? selection = await _promptInteractiveMenu();
+          if (selection == null || selection.id == 'exit') {
+            exit(ExitCodes.success);
+          }
+          switch (selection.id) {
+            case 'check':
+              command = 'check';
+              break;
+            case 'clean':
+              command = 'clean';
+              break;
+            case 'clean_interactive':
+              command = 'clean';
+              interactive = true;
+              break;
+            case 'group':
+              command = 'group';
+              break;
+            case 'group_apply':
+              command = 'group';
+              apply = true;
+              break;
+            case 'restore':
+              command = 'restore';
+              break;
+            case 'init':
+              command = 'init';
+              break;
+            case 'update':
+              command = 'update';
+              break;
+          }
+        } else {
+          // Default to 'check' in non-interactive CI or when flags were passed
+          command = 'check';
+        }
+      }
 
       // Handle system commands (these run alone)
       if (command == 'restore') {
@@ -81,9 +124,6 @@ class SmartPubCLI {
         return;
       }
 
-      // Get options
-      final bool apply = args['apply'] == true;
-      final bool interactive = args['interactive'] == true;
       final String? configPath = args['config'] as String?;
 
       // Load config
@@ -167,6 +207,75 @@ class SmartPubCLI {
       print('   Valid commands: check, clean, group, init, restore, update');
       exit(ExitCodes.invalidArguments);
     }
+  }
+
+  /// Present interactive arrow-key menu to the user
+  Future<MenuItem?> _promptInteractiveMenu() async {
+    print(Strings.appTitle);
+    print('');
+
+    const List<MenuItem> menuOptions = <MenuItem>[
+      MenuItem(
+        id: 'check',
+        icon: '🔍',
+        label: 'Check Dependencies',
+        description: 'Preview unused, missing & misplaced packages (safe)',
+      ),
+      MenuItem(
+        id: 'clean',
+        icon: '🧹',
+        label: 'Clean Dependencies',
+        description: 'Auto-remove unused & relocate dev_dependencies',
+      ),
+      MenuItem(
+        id: 'clean_interactive',
+        icon: '🤝',
+        label: 'Interactive Cleanup',
+        description: 'Review and confirm package removals one by one',
+      ),
+      MenuItem(
+        id: 'group',
+        icon: '🗂️',
+        label: 'Categorize & Group',
+        description: 'Preview functional grouping (FlutterGems categories)',
+      ),
+      MenuItem(
+        id: 'group_apply',
+        icon: '🚀',
+        label: 'Apply Categorization',
+        description: 'Reorganize pubspec.yaml into clean categorized sections',
+      ),
+      MenuItem(
+        id: 'restore',
+        icon: '⏪',
+        label: 'Restore Backup',
+        description: 'Revert pubspec.yaml from latest backup (.bak)',
+      ),
+      MenuItem(
+        id: 'init',
+        icon: '⚙️',
+        label: 'Initialize Config',
+        description: 'Create default smartpub.yaml configuration file',
+      ),
+      MenuItem(
+        id: 'update',
+        icon: '🔄',
+        label: 'Check for Updates',
+        description: 'Update SmartPub to the latest pub.dev release',
+      ),
+      MenuItem(
+        id: 'exit',
+        icon: '🚪',
+        label: 'Exit',
+        description: 'Exit without making any changes',
+      ),
+    ];
+
+    return MenuSelector.prompt(
+      promptMessage: 'What would you like to do?',
+      items: menuOptions,
+      noColor: _output.noColor,
+    );
   }
 
   /// Handle the command
@@ -543,20 +652,20 @@ class SmartPubCLI {
     }
 
     // Check for updates
-    final UpdateInfo? updateInfo =
+    final UpdateInfo updateInfo =
         await UpdateChecker.checkForUpdates(useCache: false);
 
-    if (!(updateInfo?.hasUpdate ?? true)) {
+    if (!updateInfo.hasUpdate) {
       _output.printInfo(Strings.upToDate);
       return;
     }
 
     // Update
-    _output.printInfo('🔄 Updating to ${updateInfo?.latestVersion}...');
+    _output.printInfo('🔄 Updating to ${updateInfo.latestVersion}...');
     final bool success = await UpdateChecker.runUpdate();
 
     if (success) {
-      _output.printSuccess('✅ Updated to ${updateInfo?.latestVersion}');
+      _output.printSuccess('✅ Updated to ${updateInfo.latestVersion}');
     } else {
       _output.printError('Failed to update');
       exit(ExitCodes.toolError);

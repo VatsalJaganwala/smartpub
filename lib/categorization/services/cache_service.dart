@@ -81,15 +81,19 @@ class CacheService {
 
     try {
       final String content = await file.readAsString();
-      final Map<String, dynamic> json =
-          Map<String, dynamic>.from(jsonDecode(content) ?? <String, dynamic>{});
+      final dynamic decoded = jsonDecode(content);
+      if (decoded is! Map) {
+        _cache = <String, PackageCategory>{};
+        return;
+      }
+      final Map<dynamic, dynamic> json = decoded;
 
       _cache = <String, PackageCategory>{};
-      for (final MapEntry<String, dynamic> entry in json.entries) {
-        if (entry.value is Map) {
-          _cache![entry.key] = PackageCategory.fromJson(
-            Map<String, dynamic>.from(
-                entry.value as Map? ?? <String, dynamic>{}),
+      for (final MapEntry<dynamic, dynamic> entry in json.entries) {
+        final dynamic val = entry.value;
+        if (val is Map) {
+          _cache![entry.key.toString()] = PackageCategory.fromJson(
+            Map<String, dynamic>.from(val),
           );
         }
       }

@@ -2,375 +2,77 @@
 
 > **The smart way to manage Flutter dependencies.**
 
-### Project Requirements Document
+### Project Requirements & Strategic Roadmap
 
 ---
 
 ## 📊 Project Status
 
-**Current Phase:** Phase 2 - Intelligent Operations (Complete!)
-**Overall Progress:** 85% Complete
+**Current Status:** Core Requirements Complete & Competitor Parity Achieved (Phase 1 of Roadmap)
+**Overall Progress:** 100% Core Engine & Grouping Complete
 
-### ✅ Completed Features
+### ✅ Implemented Features
 
-- ✅ Smart Context-Based Dependency Detection
-- ✅ Colored & Structured CLI Output
-- ✅ Analysis Mode (`--analyse`)
-- ✅ Safety Backup System
-- ✅ Restore Functionality (`--restore`)
-- ✅ CLI Framework with proper argument parsing
-- ✅ Configuration system
-- ✅ Cross-platform path handling
+#### 1. Core Analysis Engine
+- ✅ **Context-Based Dependency Detection:** Regex & AST import scanning across `lib/`, `test/`, `bin/`, `tool/`.
+- ✅ **Missing Dependency Detection:** Identifies packages imported in code but not declared in `pubspec.yaml` (excluding SDK/self-imports).
+- ✅ **Over- and Under-Promoted Detection:** Identifies packages in the wrong section (`dependencies` vs `dev_dependencies`).
+- ✅ **Duplicate & Conflict Detection:** Flags dependencies declared in both sections and detects version constraint mismatches.
+- ✅ **Multi-line Dependency Support:** Handles path, git, and hosted dependency blocks.
 
-### ✅ Recently Completed
+#### 2. CLI, CI/CD & Configuration
+- ✅ **Subcommand CLI Architecture:** `smartpub check`, `smartpub clean`, `smartpub group`, `smartpub init`, `smartpub restore`, `smartpub update`.
+- ✅ **CI/CD Integration & Exit Codes:**
+  - `0` → Clean / violations fixed / warn-only mode.
+  - `1` → Violations detected (fails CI pipelines).
+  - `2` → Tool error (missing pubspec, I/O error).
+  - `3` → Invalid CLI arguments.
+- ✅ **Flags:** `--no-color` (plain output), `--no-fail-on-violations` (warn-only mode for CI migration), `--config <path>`.
+- ✅ **Configuration System (`smartpub.yaml`):** Persistent ignore list, exclude globs (`lib/generated/**`), check filters, and pin policy.
+- ✅ **Programmatic Dart API:** Clean library exports in `lib/smartpub.dart` for tools and IDEs.
 
-- ✅ Auto-Apply Mode (`--apply`)
-- ✅ Interactive Mode (`--interactive`)
-- ✅ Multi-line dependency support (path, git dependencies)
-- ✅ Duplicate dependency detection
-- ✅ Safety backup system
-- ✅ Restore functionality (`--restore`)
+#### 3. Operations & Safety
+- ✅ **Safety Backup & Restore:** Auto-backup before mutations (`pubspec.yaml.bak`) and single-command restore (`smartpub restore`).
+- ✅ **Auto-Apply Mode (`smartpub clean`):** Removes unused and fixes misplaced dependencies automatically.
+- ✅ **Interactive Mode (`smartpub clean --interactive`):** Step-by-step confirmation wizard.
+- ✅ **In-App Global Update Checker:** Silent background checks with update notification box.
 
-### 🚧 In Progress
-
-- 🚧 Functional grouping (`--organize`)
-
-### ⏳ Planned
-
-- ⏳ Functional grouping (`--organize`)
-- ⏳ CI/CD friendly mode
+#### 4. Functional Organization (Moat Feature)
+- ✅ **Functional Grouping (`smartpub group --apply`):** Automatically organizes dependencies into categorized, commented YAML sections.
+- ✅ **FlutterGems Integration:** Cloud categorization via API with offline disk cache (`.smartpub/gems_cache.json`).
+- ✅ **Interactive Grouping Overrides (`smartpub group --interactive`):** User category customization saved to `group-overrides.yaml`.
 
 ---
 
 ## 🧭 Overview
 
-**SmartPub** is a Dart/Flutter developer tool designed to analyze, clean, and organize dependencies in a Flutter project’s `pubspec.yaml` file.
+**SmartPub** is a developer tool designed to analyze, clean, and organize dependencies in a Flutter project’s `pubspec.yaml` file.
 
-It identifies **unused**, **misplaced**, and **duplicate** dependencies, and allows developers to **fix** or **reorganize** them safely using powerful CLI commands.
-
-This tool aims to simplify dependency maintenance and keep Flutter projects clean, efficient, and production-ready.
+It replaces and surpasses legacy tools (like `dependency_validator`) by offering not only static violation detection, but also automated fixing, interactive wizards, safety backups, and intelligent semantic categorization.
 
 ---
 
-## 🧩 Core Objectives
-
-- Detect unused or misplaced dependencies.
-- Safely remove or move dependencies with user approval.
-- Support auto-fix and dry-run modes for CI/CD automation.
-- Organize dependencies into functional groups (widgets, API, etc.).
-- Maintain developer-friendly, readable output.
-
----
-
-## 🏗️ Project Phases
-
-The project will be developed in **three main phases**, each containing multiple features and milestones.
-
----
-
-## ⚙️ Phase 1 — Core Analysis Engine
-
-### 🎯 Goal
-
-Build the foundation: dependency detection, usage scanning, and CLI output.
-
-### 🧠 Features
-
-#### 1. ✅ Smart Context-Based Dependency Detection
-
-- Scan all Dart files within the project (`lib/`, `test/`, `bin/`, `tool/`).
-- Detect imports and map them to declared packages in `pubspec.yaml`.
-- Classify dependencies into:
-  - ✅ **Used in lib/**
-  - 🧩 **Used only in test/bin/tool/**
-  - ⚠️ **Unused**
-
-**Implementation Notes:**
-
-- Use a regex to detect imports like `import 'package:dio/dio.dart';`.
-- Map to declared dependencies.
-- Support multi-level analysis for nested folders.
-
-**Output Example:**
-
-```
-
-✅ yaml — used in lib
-🧩 args — used in bin (move to dev_dependencies)
-⚠️ glob — unused (remove)
-
-```
-
-**Status: ✅ COMPLETED**
-
----
-
-#### 2. ✅ Colored & Structured CLI Output
-
-- Display results in a color-coded, easy-to-read format.
-- Optional flag `--no-color` for CI pipelines.
-
-**Color Codes:**
-
-- ✅ Green → used
-- 🧩 Yellow → move to `dev_dependencies`
-- ⚠️ Red → unused
-
-**Example Output:**
-
-```
-
-┌────────────────────────────┐
-│ Analysis Results           │
-└────────────────────────────┘
-
-✅ Used Dependencies
-✅ yaml - used in lib
-✅ ansicolor - used in lib, bin
-
-🧩 Move to dev_dependencies
-🧩 args - used in bin
-
-⚠️ Unused Dependencies
-⚠️ glob - unused
-
-```
-
-**Status: ✅ COMPLETED**
-
----
-
-#### 3. ✅ Analysis Mode (`--analyse`)
-
-- Run a complete analysis **without modifying anything**.
-- Outputs a categorized report.
-- Serves as a safe preview before fixing.
-
-**Example:**
-
-```
-
-smartpub --analyse
-
-```
-
-**Output:**
-
-```
-
-Analysis complete
-✅ Used: yaml, ansicolor, path
-🧩 Move to dev_dependencies: args
-⚠️ Unused: glob, http, cupertino_icons
-
-```
-
-**Status: ✅ COMPLETED**
-
----
-
-#### 4. ⏳ Safety Backup System
-
-- Before any modification, create a backup of `pubspec.yaml` → `pubspec.yaml.bak`.
-- Optional `--restore` command to revert.
-
-**Example:**
-
-```
-
-💾 Backup created: pubspec.yaml.bak
-
-```
-
-**Status: ⏳ PLANNED**
-
----
-
-## 🚀 Phase 2 — Intelligent Operations
-
-### 🎯 Goal
-
-Enable automatic and interactive dependency management with full control and safety.
-
-### 🧠 Features
-
-#### 1. 🚧 Auto-Apply Mode (`--apply`)
-
-- Automatically modify `pubspec.yaml`:
-  - Remove unused dependencies.
-  - Move test-only dependencies to `dev_dependencies`.
-- Create backup automatically before applying changes.
-- Print summary of operations.
-
-**Example:**
-
-```
-
-smartpub --apply
-
-```
-
-**Output:**
-
-```
-
-🧹 Removed: glob, http, cupertino_icons
-🧩 Moved to dev_dependencies: args
-✅ pubspec.yaml updated successfully
-
-```
-
-**Status: 🚧 IN PROGRESS**
-
----
-
-#### 2. ✅ Interactive Mode (`--interactive`)
-
-- Prompts the user for confirmation before making any change.
-- Ideal for cautious cleanup.
-
-**Example:**
-
-```
-
-smartpub --interactive
-
-```
-
-**Example Interaction:**
-
-```
-
-⚠️ glob — unused. Remove? [Y/n]
-🧩 args — used only in bin/. Move to dev_dependencies? [Y/n]
-
-```
-
-**Status: 🚧 IN PROGRESS**
-
----
-
-#### 3. ✅ Detect Duplicate Dependencies
-
-- Identify packages declared in both `dependencies` and `dev_dependencies`.
-- Suggest the correct location based on usage.
-- Detect version conflicts between duplicate declarations.
-- Automatically fix duplicates in apply mode.
-
-**Output:**
-
-```
-
-⚠️ yaml (^3.1.2 vs ^3.1.0) - Keep in dependencies (used in lib)
-
-```
-
-**Status: ✅ COMPLETED**
-
----
-
-#### 4. ✅ CI/CD Friendly Mode (`--no-color`)
-
-- Minimal text output (no colors or emojis).
-- Suitable for automation pipelines.
-- Return codes:
-  - `0` → Clean
-  - `1` → Issues found
-
-**Example:**
-
-```
-
-smartpub --analyse --no-color
-
-```
-
-**Example Output:**
-
-```
-
-=== Analysis Results ===
-Used Dependencies: yaml, ansicolor, path
-Move to dev_dependencies: args
-Unused Dependencies: glob, http, cupertino_icons
-
-```
-
-**Status: ✅ COMPLETED**
-
----
-
-## 🧱 Phase 3 — Functional Organization & Automation
-
-### 🎯 Goal
-
-Make `pubspec.yaml` organized, readable, and semantically grouped.
-
-### 🧠 Features
-
-#### 1. Functional Grouping (`--organize`)
-
-- Organize dependencies into logical categories:
-  - `widgets`
-  - `api`
-  - `state management`
-  - `database`
-  - `testing`
-  - `miscellaneous`
-
-**Default Example Output:**
-
-```yaml
-dependencies:
-  # widgets
-  cached_network_image: ^3.2.0
-  flutter_svg: ^2.0.0
-
-  # api
-  http: ^1.1.0
-  dio: ^6.0.0
-
-  # state management
-  flutter_bloc: ^9.0.0
-
-  # miscellaneous
-  some_unknown_package: ^1.0.0
-```
-
----
-
-#### 2. Semi-Automatic Categorization
-
-- Uses predefined mapping for popular packages.
-- Unknown packages go under `# miscellaneous`.
-- Optional CLI prompt:
-
-  ```
-  Unknown package: xyz
-  Assign group? [widgets/api/state/testing/misc] (default: misc)
-  ```
-
----
-
-#### 3. Network-Based Auto Grouping _(Optional Future Feature)_
-
-- Fetch tags from the **pub.dev API**:
-
-  ```
-  GET https://pub.dev/api/packages/<package>/score
-  ```
-
-- Use metadata (like “network”, “testing”, etc.) to auto-suggest group.
-
----
-
-## 🧩 Optional Future Enhancements
-
-| Feature                  | Description                                                   |
-| ------------------------ | ------------------------------------------------------------- |
-| **Export Reports**       | Generate JSON or Markdown summary of analysis.                |
-| **IDE Integration**      | VS Code / IntelliJ plugin to show unused dependencies inline. |
-| **Pub.dev API Learning** | Dynamically update internal package-group mappings.           |
+## 🗺️ Roadmap & Implementation Alignment
+
+Comparing against [smartpub_implementation_guide.md](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/smartpub_implementation_guide.md):
+
+| Guide Milestone | Feature | Guide Status | Implementation Status | Location |
+| :--- | :--- | :---: | :---: | :--- |
+| **Phase 1: Critical Parity** | Non-zero exit codes on violations (exit 1/0/2) | [x] | ✅ Implemented | [smartpub.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/bin/smartpub.dart#L282-L306) |
+| | `smartpub.yaml` config file & exclusions | [x] | ✅ Implemented | [config.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/config.dart), [smartpub.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/bin/smartpub.dart#L566-L618) |
+| | Missing dependency detection | [x] | ✅ Implemented | [analyzer.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/analyzer.dart#L117-L160) |
+| | Over- and under-promoted detection | [x] | ✅ Implemented | [analyzer.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/analyzer.dart#L71-L110) |
+| **Phase 2: Moat Features** | Monorepo / Pub Workspace support (`-C <path>`) | [ ] | ⏳ Next Up | Pending implementation |
+| | Dependency health scoring (pub.dev API scores) | [ ] | ⏳ Planned | Pending implementation |
+| | Version constraint quality analysis (pins, stale bounds) | [ ] | ⏳ Planned | Pending implementation |
+| | License compliance scanning (GPL / copyleft check) | [ ] | ⏳ Planned | Pending implementation |
+| | Transitive dependency visibility (`package_config.json`) | [ ] | ⏳ Planned | Pending implementation |
+| **Phase 3: Ecosystem Integration** | GitHub Actions Marketplace Action (`smartpub-action`) | [ ] | ⏳ Planned | Deployment / CI repo |
+| | SARIF output format (`--format=sarif`) | [ ] | ⏳ Planned | Pending CLI formatter |
+| | Programmatic Dart API (`lib/smartpub.dart`) | [ ] | ✅ Implemented | [smartpub.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/smartpub.dart) |
+| **Phase 4: Trust Infrastructure** | Verified publisher domain on pub.dev | [ ] | ⏳ Release step | External |
+| | Test suite with coverage & synthetic fixtures | [ ] | 🚧 In Progress | [test/](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/test) |
+| | Release cadence + CHANGELOG discipline | [ ] | 🚧 Ongoing | [CHANGELOG.md](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/CHANGELOG.md) |
 
 ---
 
@@ -379,79 +81,77 @@ dependencies:
 ```
 smartpub/
 ├── bin/
-│   └── smartpub.dart          # Main CLI entry
+│   └── smartpub.dart                  # Main CLI entry, routing & exit codes
 ├── lib/
-│   ├── analyzer.dart          # Core dependency analyzer
-│   ├── pubspec_manager.dart   # Read/write utilities for pubspec.yaml
-│   ├── cli_output.dart        # Colored/structured CLI handling
-│   ├── backup_service.dart    # Safety backup operations
-│   ├── organizer.dart         # Grouping logic
-│   └── models/
-│       └── dependency_info.dart
+│   ├── smartpub.dart                  # Public library exports for programmatic API
+│   ├── categorization/                # Categorization & grouping module
+│   │   ├── gems_integration.dart      # FlutterGems ecosystem mapping
+│   │   ├── grouping_service.dart      # Pubspec section & comment generator
+│   │   ├── suggestion_service.dart    # Category suggestions
+│   │   └── services/                  # API, Cache, Categorizer services
+│   ├── core/                          # Core analysis engine
+│   │   ├── analyzer.dart              # Usage scanning & dependency validation
+│   │   ├── config.dart                # CLI, file constants, and smartpub.yaml parser
+│   │   ├── strings.dart               # UI message strings
+│   │   └── models/                    # Data models (DependencyInfo, Config, Violations)
+│   ├── services/                      # Operations & persistence
+│   │   ├── apply_service.dart         # Auto/interactive change applicator
+│   │   ├── backup_service.dart        # Backup and restore utilities
+│   │   ├── pubspec_manager.dart       # YAML read/write and parser utilities
+│   │   └── update_checker.dart        # pub.dev global version update checks
+│   └── ui/                            # CLI presentation layer
+│       ├── cli_output.dart            # ANSI color & box formatter
+│       ├── interactive_service.dart   # Interactive CLI prompts
+│       ├── interactive_grouping_service.dart # Interactive category wizard
+│       └── loader.dart                # Animated console spinners
 └── test/
-    └── analyzer_test.dart
+    ├── analyzer_test.dart
+    ├── apply_service_test.dart
+    ├── backup_service_test.dart
+    └── grouping_service_test.dart
 ```
 
 ---
 
 ## 🧰 Tech Stack
 
-- **Language:** Dart
+- **Language:** Dart (>=3.0.0)
 - **Dependencies:**
-
-  - `yaml` → for parsing and writing YAML files
-  - `ansicolor` → for CLI color output
-  - `http` (optional) → for fetching package metadata
-
+  - `yaml` → YAML parsing & AST
+  - `ansicolor` → CLI color output
+  - `args` → Command line argument parsing
+  - `glob` & `path` → File resolution and path matching
+  - `http` → Remote package categorization & update checking
 - **Testing:** `test` package
-
----
-
-## ✅ Deliverables by Phase
-
-| Phase       | Status | Deliverables                                   |
-| ----------- | ------ | ---------------------------------------------- |
-| **Phase 1** | ✅     | Core analyzer, analysis mode, CLI output       |
-| **Phase 2** | 🚧     | Auto-apply, interactive mode, duplicates       |
-| **Phase 3** | ⏳     | Functional grouping, optional network metadata |
-| **Future**  | ⏳     | Reports, plugin integration                    |
-
-**Legend:**
-
-- ✅ Completed
-- 🚧 In Progress
-- ⏳ Planned
 
 ---
 
 ## ⚙️ Command Reference
 
-| Command                   | Status | Description                             |
-| ------------------------- | ------ | --------------------------------------- |
-| `smartpub` or `--analyse` | ✅     | Analyze without modifying files         |
-| `--interactive`           | ✅     | Review and apply changes interactively  |
-| `--apply`                 | ✅     | Automatically apply fixes               |
-| `--organize`              | ⏳     | Group dependencies by functionality     |
-| `--no-color`              | ✅     | Disable colored output for CI pipelines |
-| `--restore`               | ⏳     | Restore last backup of pubspec.yaml     |
-
-**Legend:**
-
-- ✅ Completed
-- 🚧 In Progress
-- ⏳ Planned
+| Command | Status | Description |
+| :--- | :---: | :--- |
+| `smartpub` / `smartpub check` | ✅ | Analyze dependencies without modifying files (exits 1 if violations found) |
+| `smartpub clean` | ✅ | Automatically remove unused and fix misplaced dependencies |
+| `smartpub clean --interactive` | ✅ | Review and apply dependency fixes interactively |
+| `smartpub group` | ✅ | Preview functional dependency categorization |
+| `smartpub group --apply` | ✅ | Reorganize `pubspec.yaml` into categorized sections with comments |
+| `smartpub group --interactive` | ✅ | Interactive wizard to customize and save category overrides |
+| `smartpub init` | ✅ | Initialize a default `smartpub.yaml` configuration file |
+| `smartpub restore` | ✅ | Restore `pubspec.yaml` from the latest backup (`pubspec.yaml.bak`) |
+| `smartpub update` | ✅ | Update globally activated SmartPub to the latest version |
+| `--no-color` | ✅ | Disable colored output (for CI logs) |
+| `--no-fail-on-violations` | ✅ | Exit 0 even when violations exist (warn-only mode for CI migration) |
+| `--config <path>` | ✅ | Custom configuration file path (default: `smartpub.yaml`) |
 
 ---
 
 ## 📄 License
 
-MIT License (to allow open-source collaboration)
+MIT License
 
 ---
 
 ## 👥 Author / Maintainer
 
-**Vatsal Jaganwala**
+**Vatsal Jaganwala**  
 Flutter Developer & Open Source Contributor
-
----

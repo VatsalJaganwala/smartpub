@@ -17,8 +17,10 @@ class PackageCategory {
   factory PackageCategory.fromJson(Map<String, dynamic> json) {
     try {
       final name = json['name']?.toString() ?? 'unknown';
-      final categoriesList =
-          List<String>.from(json['categories'] ?? <String>['Other']);
+      final categoriesList = (json['categories'] as List<dynamic>?)
+              ?.map((dynamic e) => e.toString())
+              .toList() ??
+          <String>['Other'];
       final primaryCategory = json['primaryCategory']?.toString() ?? 'Other';
       final source = json['source']?.toString() ?? 'error';
       final confidence = (json['confidence'] as num?)?.toDouble() ?? 0.0;

@@ -66,7 +66,7 @@ class SuggestionService {
       }
 
       // Add small delay to be polite to the API
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     }
 
     return successCount;
