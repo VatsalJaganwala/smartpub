@@ -232,7 +232,7 @@ Over-promoted — move to dev_dependencies:
 ## Phase 2 — moat features
 *No competitor offers these — this is how you win*
 
-### [ ] Monorepo / Pub Workspace support
+### [x] Monorepo / Pub Workspace support
 * **Effort:** M | **Impact:** high
 * *-C flag + workspace traversal*
 

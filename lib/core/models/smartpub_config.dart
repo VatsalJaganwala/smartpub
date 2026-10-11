@@ -80,6 +80,9 @@ class SmartpubConfig {
       if (configPath != null) {
         throw Exception('Config file not found at $configPath');
       }
+      if (projectPath != '.' && File('smartpub.yaml').existsSync()) {
+        return load('.', configPath: 'smartpub.yaml');
+      }
       return const SmartpubConfig();
     }
 

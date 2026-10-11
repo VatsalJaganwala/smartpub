@@ -20,6 +20,22 @@ class CLIOutput {
   /// Whether colors are disabled
   final bool noColor;
 
+  /// Print package header for workspace / multi-package runs
+  void printPackageHeader(String packageName, {String? packagePath}) {
+    final String label = packagePath != null && packagePath != '.'
+        ? '📦 Package: $packageName ($packagePath)'
+        : '📦 Package: $packageName';
+
+    if (!ansiColorDisabled) {
+      final AnsiPen pen = AnsiPen()..cyan(bold: true);
+      print(pen('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'));
+      print(pen(label));
+      print(pen('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'));
+    } else {
+      print('\n--- $label ---');
+    }
+  }
+
   /// Print analysis results in dry-run format
   void printDryRunResults(AnalysisResult result) {
     _printSectionHeader('Analysis Results (Dry Run)');

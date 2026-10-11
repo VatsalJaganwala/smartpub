@@ -5,6 +5,7 @@
 library;
 
 import 'dart:io';
+import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 import '../categorization/grouping_service.dart';
 import '../core/config.dart';
@@ -12,11 +13,12 @@ import '../core/config.dart';
 /// Manager for pubspec.yaml file operations
 class PubspecManager {
   /// Read and parse pubspec.yaml file
-  static Future<PubspecData> readPubspec() async {
-    final File file = File(FileConfig.pubspecFile);
+  static Future<PubspecData> readPubspec([String projectPath = '.']) async {
+    final String pubspecPath = path.join(projectPath, FileConfig.pubspecFile);
+    final File file = File(pubspecPath);
 
     if (!file.existsSync()) {
-      throw Exception('${FileConfig.pubspecFile} not found');
+      throw Exception('$pubspecPath not found');
     }
 
     final String content = await file.readAsString();
@@ -32,9 +34,12 @@ class PubspecManager {
   }
 
   /// Apply dependency changes to pubspec.yaml while preserving structure
-  static Future<bool> applyChanges(List<DependencyChange> changes) async {
+  static Future<bool> applyChanges(
+    List<DependencyChange> changes, [
+    String projectPath = '.',
+  ]) async {
     try {
-      final pubspecData = await readPubspec();
+      final pubspecData = await readPubspec(projectPath);
       final lines = pubspecData.originalContent.split('\n');
 
       // Find dependency sections
@@ -75,7 +80,7 @@ class PubspecManager {
 
       // Write updated content
       final updatedContent = lines.join('\n');
-      final file = File(FileConfig.pubspecFile);
+      final file = File(path.join(projectPath, FileConfig.pubspecFile));
       await file.writeAsString(updatedContent);
 
       return true;

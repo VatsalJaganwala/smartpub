@@ -13,13 +13,16 @@ import '../services/pubspec_manager.dart';
 /// Service for applying dependency fixes
 class ApplyService {
   /// Apply all recommended fixes automatically
-  static Future<ApplyResult> applyFixes(AnalysisResult analysisResult) async {
+  static Future<ApplyResult> applyFixes(
+    AnalysisResult analysisResult, {
+    String projectPath = '.',
+  }) async {
     final changes = <DependencyChange>[];
     final appliedChanges = <String>[];
 
     try {
       // Create backup before making changes
-      final backupCreated = await BackupService.createBackup();
+      final backupCreated = await BackupService.createBackup(projectPath);
       if (!backupCreated) {
         return ApplyResult(
           success: false,
@@ -88,10 +91,10 @@ class ApplyService {
 
       // Apply changes if any
       if (changes.isNotEmpty) {
-        final success = await PubspecManager.applyChanges(changes);
+        final success = await PubspecManager.applyChanges(changes, projectPath);
         if (!success) {
           // Restore backup if apply failed
-          await BackupService.restoreFromBackup();
+          await BackupService.restoreFromBackup(projectPath);
           return ApplyResult(
             success: false,
             error: 'Failed to apply changes - backup restored',
@@ -107,7 +110,7 @@ class ApplyService {
       );
     } catch (e) {
       // Restore backup on error
-      await BackupService.restoreFromBackup();
+      await BackupService.restoreFromBackup(projectPath);
       return ApplyResult(
         success: false,
         error: 'Error applying changes: $e',
@@ -119,14 +122,15 @@ class ApplyService {
   /// Apply specific changes interactively
   static Future<ApplyResult> applyInteractive(
     AnalysisResult analysisResult,
-    Future<bool> Function(String message) promptUser,
-  ) async {
+    Future<bool> Function(String message) promptUser, {
+    String projectPath = '.',
+  }) async {
     final changes = <DependencyChange>[];
     final appliedChanges = <String>[];
 
     try {
       // Create backup before making changes
-      final backupCreated = await BackupService.createBackup();
+      final backupCreated = await BackupService.createBackup(projectPath);
       if (!backupCreated) {
         return ApplyResult(
           success: false,
@@ -217,10 +221,10 @@ class ApplyService {
 
       // Apply changes if any
       if (changes.isNotEmpty) {
-        final success = await PubspecManager.applyChanges(changes);
+        final success = await PubspecManager.applyChanges(changes, projectPath);
         if (!success) {
           // Restore backup if apply failed
-          await BackupService.restoreFromBackup();
+          await BackupService.restoreFromBackup(projectPath);
           return ApplyResult(
             success: false,
             error: 'Failed to apply changes - backup restored',
@@ -236,7 +240,7 @@ class ApplyService {
       );
     } catch (e) {
       // Restore backup on error
-      await BackupService.restoreFromBackup();
+      await BackupService.restoreFromBackup(projectPath);
       return ApplyResult(
         success: false,
         error: 'Error applying changes: $e',

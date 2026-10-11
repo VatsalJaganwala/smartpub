@@ -16,17 +16,25 @@ import '../core/models/smartpub_config.dart';
 
 /// Main dependency analyzer class
 class DependencyAnalyzer {
-  DependencyAnalyzer({this.config = const SmartpubConfig()});
+  DependencyAnalyzer({
+    this.projectPath = '.',
+    this.config = const SmartpubConfig(),
+  });
+
+  /// Root path of the project or package to analyze
+  final String projectPath;
 
   /// Config settings from smartpub.yaml
   final SmartpubConfig config;
 
   /// Analyze dependencies in the current project
   Future<AnalysisResult> analyze() async {
-    final File pubspecFile = File(FileConfig.pubspecFile);
+    final File pubspecFile =
+        File(path.join(projectPath, FileConfig.pubspecFile));
 
     if (!pubspecFile.existsSync()) {
-      throw Exception('${FileConfig.pubspecFile} not found');
+      throw Exception(
+          '${path.join(projectPath, FileConfig.pubspecFile)} not found');
     }
 
     // Parse pubspec.yaml
@@ -176,7 +184,7 @@ class DependencyAnalyzer {
 
     // Scan each directory
     for (final String dir in FileConfig.scanDirectories) {
-      final Directory directory = Directory(dir);
+      final Directory directory = Directory(path.join(projectPath, dir));
       if (!directory.existsSync()) continue;
 
       // Recursively find all Dart files
@@ -184,7 +192,8 @@ class DependencyAnalyzer {
           in directory.list(recursive: true)) {
         if (entity is File && entity.path.endsWith(FileConfig.dartExtension)) {
           // Check if file is excluded
-          final String relativePath = path.relative(entity.path);
+          final String relativePath =
+              path.relative(entity.path, from: projectPath);
           final String normalizedPath =
               relativePath.replaceAll(path.separator, '/');
           if (excludeGlobs.any((Glob glob) => glob.matches(normalizedPath))) {
@@ -204,19 +213,13 @@ class DependencyAnalyzer {
             );
 
             // Determine which directory this file is in
-            final String relativePath = path.relative(entity.path);
-
-            if (relativePath.startsWith('lib${path.separator}') ||
-                relativePath.startsWith('lib/')) {
+            if (normalizedPath.startsWith('lib/')) {
               usage.usedInLib = true;
-            } else if (relativePath.startsWith('test${path.separator}') ||
-                relativePath.startsWith('test/')) {
+            } else if (normalizedPath.startsWith('test/')) {
               usage.usedInTest = true;
-            } else if (relativePath.startsWith('bin${path.separator}') ||
-                relativePath.startsWith('bin/')) {
+            } else if (normalizedPath.startsWith('bin/')) {
               usage.usedInBin = true;
-            } else if (relativePath.startsWith('tool${path.separator}') ||
-                relativePath.startsWith('tool/')) {
+            } else if (normalizedPath.startsWith('tool/')) {
               usage.usedInTool = true;
             }
           }

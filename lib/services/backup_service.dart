@@ -12,20 +12,22 @@ import '../core/config.dart';
 class BackupService {
   /// Create a backup of the current pubspec.yaml file
   /// Returns true if backup was created successfully
-  static Future<bool> createBackup() async {
+  static Future<bool> createBackup([String projectPath = '.']) async {
     try {
-      final pubspecFile = File(FileConfig.pubspecFile);
+      final String pubspecPath = path.join(projectPath, FileConfig.pubspecFile);
+      final String backupPath = path.join(projectPath, FileConfig.backupFile);
+      final File pubspecFile = File(pubspecPath);
 
       // Check if pubspec.yaml exists
       if (!pubspecFile.existsSync()) {
-        throw Exception('${FileConfig.pubspecFile} not found');
+        throw Exception('$pubspecPath not found');
       }
 
       // Create backup by copying the file
-      await pubspecFile.copy(FileConfig.backupFile);
+      await pubspecFile.copy(backupPath);
 
       // Automatically add .bak to .gitignore if it exists
-      await _addToGitignore();
+      await _addToGitignore(projectPath);
 
       return true;
     } catch (e) {
@@ -34,12 +36,15 @@ class BackupService {
   }
 
   /// Automatically append *.bak to .gitignore if it exists
-  static Future<void> _addToGitignore() async {
+  static Future<void> _addToGitignore([String projectPath = '.']) async {
     try {
-      final gitignore = File('.gitignore');
-      if (!gitignore.existsSync()) return;
+      final File gitignore = File(path.join(projectPath, '.gitignore'));
+      final File rootGitignore = File('.gitignore');
+      final File targetGitignore =
+          gitignore.existsSync() ? gitignore : rootGitignore;
+      if (!targetGitignore.existsSync()) return;
 
-      final content = await gitignore.readAsString();
+      final content = await targetGitignore.readAsString();
 
       // Check if it already ignores .bak files
       if (content.contains('*.bak') ||
@@ -49,7 +54,7 @@ class BackupService {
 
       // Append to the end of the file
       final newline = content.isNotEmpty && !content.endsWith('\n') ? '\n' : '';
-      await gitignore.writeAsString(
+      await targetGitignore.writeAsString(
         '$newline\n# SmartPub safety backups\n*.bak\n',
         mode: FileMode.append,
       );
@@ -64,19 +69,23 @@ class BackupService {
   /// - [RestoreStatus.success] — restored successfully
   /// - [RestoreStatus.noBackup] — no backup file exists (exit 2 in CLI)
   /// - [RestoreStatus.ioError] — backup exists but copy failed (exit 2 in CLI)
-  static Future<BackupRestoreResult> restoreFromBackup() async {
-    final backupFile = File(FileConfig.backupFile);
+  static Future<BackupRestoreResult> restoreFromBackup([
+    String projectPath = '.',
+  ]) async {
+    final String backupPath = path.join(projectPath, FileConfig.backupFile);
+    final String pubspecPath = path.join(projectPath, FileConfig.pubspecFile);
+    final File backupFile = File(backupPath);
 
     if (!backupFile.existsSync()) {
-      return const BackupRestoreResult(
+      return BackupRestoreResult(
         RestoreStatus.noBackup,
-        'No backup file found (${FileConfig.backupFile}). '
+        'No backup file found ($backupPath). '
         'Run smartpub clean first to create one.',
       );
     }
 
     try {
-      await backupFile.copy(FileConfig.pubspecFile);
+      await backupFile.copy(pubspecPath);
       return const BackupRestoreResult(RestoreStatus.success);
     } catch (e) {
       return BackupRestoreResult(RestoreStatus.ioError, 'Restore failed: $e');
@@ -84,13 +93,15 @@ class BackupService {
   }
 
   /// Check if a backup file exists
-  static bool backupExists() => File(FileConfig.backupFile).existsSync();
+  static bool backupExists([String projectPath = '.']) =>
+      File(path.join(projectPath, FileConfig.backupFile)).existsSync();
 
   /// Delete the backup file
   /// Returns true if deletion was successful
-  static Future<bool> deleteBackup() async {
+  static Future<bool> deleteBackup([String projectPath = '.']) async {
     try {
-      final backupFile = File(FileConfig.backupFile);
+      final File backupFile =
+          File(path.join(projectPath, FileConfig.backupFile));
 
       if (backupFile.existsSync()) {
         await backupFile.delete();

@@ -62,7 +62,7 @@ Comparing against [smartpub_implementation_guide.md](file:///Users/vatsaljaganwa
 | | `smartpub.yaml` config file & exclusions | [x] | ✅ Implemented | [config.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/config.dart), [smartpub.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/bin/smartpub.dart#L566-L618) |
 | | Missing dependency detection | [x] | ✅ Implemented | [analyzer.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/analyzer.dart#L117-L160) |
 | | Over- and under-promoted detection | [x] | ✅ Implemented | [analyzer.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/analyzer.dart#L71-L110) |
-| **Phase 2: Moat Features** | Monorepo / Pub Workspace support (`-C <path>`) | [ ] | ⏳ Next Up | Pending implementation |
+| **Phase 2: Moat Features** | Monorepo / Pub Workspace support (`-C <path>`) | [x] | ✅ Implemented | [workspace.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/lib/core/workspace.dart), [smartpub.dart](file:///Users/vatsaljaganwala/Documents/Flutter%20Projects/smartpub_v2/bin/smartpub.dart) |
 | | Dependency health scoring (pub.dev API scores) | [ ] | ⏳ Planned | Pending implementation |
 | | Version constraint quality analysis (pins, stale bounds) | [ ] | ⏳ Planned | Pending implementation |
 | | License compliance scanning (GPL / copyleft check) | [ ] | ⏳ Planned | Pending implementation |

@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:ansicolor/ansicolor.dart';
 import 'package:args/args.dart';
+import 'package:path/path.dart' as path;
 import 'package:smartpub/categorization/gems_integration.dart';
 import 'package:smartpub/categorization/grouping_service.dart';
 import 'package:smartpub/core/analyzer.dart';
@@ -16,6 +17,7 @@ import 'package:smartpub/core/config.dart';
 import 'package:smartpub/core/models/dependency_info.dart';
 import 'package:smartpub/core/models/smartpub_config.dart';
 import 'package:smartpub/core/strings.dart';
+import 'package:smartpub/core/workspace.dart';
 import 'package:smartpub/services/apply_service.dart';
 import 'package:smartpub/services/backup_service.dart';
 import 'package:smartpub/services/update_checker.dart';
@@ -42,10 +44,18 @@ class SmartPubCLI {
   /// Run the CLI with given arguments
   Future<void> run(List<String> arguments) async {
     final ArgParser parser = _buildParser();
+    final ArgResults args;
 
     try {
-      final ArgResults args = parser.parse(arguments);
+      args = parser.parse(arguments);
+    } on FormatException catch (e) {
+      _output.printError('Invalid arguments: ${e.message}');
+      print('');
+      _printHelp();
+      exit(ExitCodes.invalidArguments);
+    }
 
+    try {
       // Handle system commands first (these run alone)
       if (args['help'] == true) {
         _printHelp();
@@ -108,9 +118,19 @@ class SmartPubCLI {
         }
       }
 
+      final String? directoryArg = (args['directory'] as String?)?.trim();
+      final String targetDirectory =
+          directoryArg != null && directoryArg.isNotEmpty ? directoryArg : '.';
+
+      final Directory targetDir = Directory(targetDirectory);
+      if (!targetDir.existsSync()) {
+        _output.printError('Directory not found: $targetDirectory');
+        exit(ExitCodes.toolError);
+      }
+
       // Handle system commands (these run alone)
       if (command == 'restore') {
-        await _restoreBackup();
+        await _restoreBackup(targetDirectory);
         return;
       }
 
@@ -120,7 +140,7 @@ class SmartPubCLI {
       }
 
       if (command == 'init') {
-        await _handleInit();
+        await _handleInit(targetDirectory);
         return;
       }
 
@@ -128,7 +148,7 @@ class SmartPubCLI {
 
       // Load config
       final SmartpubConfig config =
-          SmartpubConfig.load('.', configPath: configPath);
+          SmartpubConfig.load(targetDirectory, configPath: configPath);
 
       // CLI flag overrides config file default
       final bool failOnViolations = args['no-fail-on-violations'] == true
@@ -139,13 +159,15 @@ class SmartPubCLI {
       _validateUsage(command, apply, interactive);
 
       // Route to appropriate handler
-      await _handleCommand(command, apply, interactive, config,
-          failOnViolations: failOnViolations);
-    } on FormatException catch (e) {
-      _output.printError('Invalid arguments: ${e.message}');
-      print('');
-      _printHelp();
-      exit(ExitCodes.invalidArguments);
+      await _handleCommand(
+        command,
+        apply,
+        interactive,
+        config,
+        targetDirectory: targetDirectory,
+        configPath: configPath,
+        failOnViolations: failOnViolations,
+      );
     } on Exception catch (e) {
       _output.printError('Error: $e');
       exit(ExitCodes.toolError);
@@ -173,6 +195,11 @@ class SmartPubCLI {
       ..addOption(
         'config',
         help: 'Path to custom config file (default: smartpub.yaml)',
+      )
+      ..addOption(
+        'directory',
+        abbr: 'C',
+        help: 'Run in this subdirectory or workspace package',
       );
   }
 
@@ -284,6 +311,8 @@ class SmartPubCLI {
     bool apply,
     bool interactive,
     SmartpubConfig config, {
+    required String targetDirectory,
+    String? configPath,
     bool failOnViolations = true,
   }) async {
     print(Strings.appTitle);
@@ -295,9 +324,118 @@ class SmartPubCLI {
     // Print intent message
     _printIntent(command, apply, interactive);
 
-    // Run analysis
+    // Resolve packages to process
+    final List<String> packages =
+        PubWorkspace.resolvePackagesToAnalyze(targetDirectory);
+
+    // Workspace mode: multiple packages (workspace root)
+    if (packages.length > 1) {
+      if (command == 'check') {
+        bool hasAnyViolations = false;
+
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final DependencyAnalyzer analyzer =
+              DependencyAnalyzer(projectPath: pkg, config: pkgConfig);
+          final AnalysisResult result = await analyzer.analyze();
+          _output.printDryRunResults(result);
+
+          if (result.hasIssues) {
+            hasAnyViolations = true;
+          }
+        }
+
+        print('');
+        if (!hasAnyViolations) {
+          _output.printInfo(Strings.noIssuesFound);
+          exit(ExitCodes.success);
+        } else {
+          _output.printInfo('💡 To remove unused dependencies: smartpub clean');
+          _output.printInfo(
+              '💡 To review changes first: smartpub clean --interactive');
+
+          if (failOnViolations) {
+            exit(ExitCodes.violationsFound);
+          } else {
+            _output.printInfo(
+                '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+            exit(ExitCodes.success);
+          }
+        }
+      } else if (command == 'clean') {
+        bool anyIssuesFound = false;
+        bool anyFailed = false;
+
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final DependencyAnalyzer analyzer =
+              DependencyAnalyzer(projectPath: pkg, config: pkgConfig);
+          final AnalysisResult result = await analyzer.analyze();
+          _output.printDryRunResults(result);
+
+          if (result.hasIssues) {
+            anyIssuesFound = true;
+            print('');
+            if (interactive) {
+              final ApplyResult applyResult =
+                  await ApplyService.applyInteractive(
+                result,
+                InteractiveService.promptYesNo,
+                projectPath: pkg,
+              );
+              if (applyResult.success) {
+                _output.printSuccess('✅ $pkgName: pubspec.yaml updated');
+              } else {
+                anyFailed = true;
+                _output
+                    .printError(applyResult.error ?? 'Failed to apply changes');
+              }
+            } else {
+              _output.printInfo(Strings.autoApplyingFixes);
+              final ApplyResult applyResult = await ApplyService.applyFixes(
+                result,
+                projectPath: pkg,
+              );
+              if (applyResult.success) {
+                _output.printSuccess('✅ $pkgName: pubspec.yaml updated');
+              } else {
+                anyFailed = true;
+                _output
+                    .printError(applyResult.error ?? 'Failed to apply changes');
+              }
+            }
+          }
+        }
+
+        if (!anyIssuesFound) {
+          _output.printInfo(Strings.noIssuesFound);
+          exit(ExitCodes.success);
+        }
+        if (anyFailed) {
+          exit(ExitCodes.violationsFound);
+        }
+        exit(ExitCodes.success);
+      }
+    }
+
+    // Single package mode (regular package or -C sub-package)
+    final String pkg = packages.first;
+    if (pkg != '.') {
+      final String pkgName = PubWorkspace.getPackageName(pkg);
+      _output.printPackageHeader(pkgName, packagePath: pkg);
+    }
+
     _output.printInfo(Strings.scanningDependencies);
-    final DependencyAnalyzer analyzer = DependencyAnalyzer(config: config);
+    final DependencyAnalyzer analyzer =
+        DependencyAnalyzer(projectPath: pkg, config: config);
     final AnalysisResult result = await analyzer.analyze();
 
     // Route to command handler
@@ -306,10 +444,10 @@ class SmartPubCLI {
         await _handleCheck(result, failOnViolations: failOnViolations);
         break;
       case 'clean':
-        await _handleClean(result, interactive);
+        await _handleClean(result, interactive, projectPath: pkg);
         break;
       case 'group':
-        await _handleGroup(result, apply, interactive);
+        await _handleGroup(result, apply, interactive, projectPath: pkg);
         break;
     }
   }
@@ -420,7 +558,11 @@ class SmartPubCLI {
   /// Exits [ExitCodes.success] (0) when no violations exist OR after
   /// successfully removing them. Exits [ExitCodes.violationsFound] (1) if the
   /// apply step itself fails (violations remain).
-  Future<void> _handleClean(AnalysisResult result, bool interactive) async {
+  Future<void> _handleClean(
+    AnalysisResult result,
+    bool interactive, {
+    String projectPath = '.',
+  }) async {
     _output.printDryRunResults(result);
 
     if (!result.hasIssues) {
@@ -435,12 +577,16 @@ class SmartPubCLI {
       final ApplyResult applyResult = await ApplyService.applyInteractive(
         result,
         InteractiveService.promptYesNo,
+        projectPath: projectPath,
       );
       _handleApplyResult(applyResult);
     } else {
       // Auto mode
       _output.printInfo(Strings.autoApplyingFixes);
-      final ApplyResult applyResult = await ApplyService.applyFixes(result);
+      final ApplyResult applyResult = await ApplyService.applyFixes(
+        result,
+        projectPath: projectPath,
+      );
       _handleApplyResult(applyResult);
     }
   }
@@ -449,8 +595,9 @@ class SmartPubCLI {
   Future<void> _handleGroup(
     AnalysisResult result,
     bool apply,
-    bool interactive,
-  ) async {
+    bool interactive, {
+    String projectPath = '.',
+  }) async {
     // Initialize categorization with spinner (makes an HTTP call to FlutterGems)
     final GemsIntegration gemsIntegration = await withSpinner(
       label: 'Initializing FlutterGems data',
@@ -508,7 +655,8 @@ class SmartPubCLI {
     // Handle mode
     if (apply) {
       // Auto apply
-      await _applyGrouping(groupingService, groupedDeps, groupedDevDeps);
+      await _applyGrouping(groupingService, groupedDeps, groupedDevDeps,
+          projectPath: projectPath);
     } else if (interactive) {
       // Interactive override
       await _interactiveGrouping(groupingService, result.dependencies);
@@ -530,12 +678,13 @@ class SmartPubCLI {
   Future<void> _applyGrouping(
     GroupingService service,
     GroupedDependencies deps,
-    GroupedDependencies devDeps,
-  ) async {
+    GroupedDependencies devDeps, {
+    String projectPath = '.',
+  }) async {
     _output.printInfo(Strings.applyingGrouping);
 
     // Create backup before modifying pubspec.yaml
-    final bool backupOk = await BackupService.createBackup();
+    final bool backupOk = await BackupService.createBackup(projectPath);
     if (!backupOk) {
       _output.printError(Strings.backupFailed);
       exit(ExitCodes.toolError);
@@ -544,7 +693,8 @@ class SmartPubCLI {
     try {
       final String content =
           await service.generateGroupedPubspec(deps, devDeps);
-      await File(FileConfig.pubspecFile).writeAsString(content);
+      await File(path.join(projectPath, FileConfig.pubspecFile))
+          .writeAsString(content);
 
       _output
         ..printBackupCreated()
@@ -610,12 +760,13 @@ class SmartPubCLI {
   /// Exits [ExitCodes.success] (0) on successful restore.
   /// Exits [ExitCodes.toolError] (2) when no backup exists or an IO error
   /// prevented restoring — both are tool-level errors, not violations.
-  Future<void> _restoreBackup() async {
+  Future<void> _restoreBackup([String projectPath = '.']) async {
     print(Strings.appTitle);
     print('');
     _output.printInfo(Strings.restoringBackup);
 
-    final BackupRestoreResult result = await BackupService.restoreFromBackup();
+    final BackupRestoreResult result =
+        await BackupService.restoreFromBackup(projectPath);
 
     switch (result.status) {
       case RestoreStatus.success:
@@ -676,11 +827,11 @@ class SmartPubCLI {
   ///
   /// Exits [ExitCodes.success] (0) on successful creation or when the file
   /// already exists. Exits [ExitCodes.toolError] (2) on write errors.
-  Future<void> _handleInit() async {
+  Future<void> _handleInit([String projectPath = '.']) async {
     print(Strings.appTitle);
     print('');
 
-    final File file = File('smartpub.yaml');
+    final File file = File(path.join(projectPath, 'smartpub.yaml'));
     if (file.existsSync()) {
       _output
           .printWarning('⚠️  smartpub.yaml already exists in this directory.');
@@ -743,9 +894,11 @@ COMMANDS:
   update       Update SmartPub to latest version
 
 OPTIONS:
+  -C, --directory <path>   Run in this subdirectory or workspace package
   --apply                  Apply changes automatically
   --interactive            Review and confirm changes interactively
   --no-fail-on-violations  Exit 0 even when violations are found (warn-only)
+  --config <path>          Path to custom config file (default: smartpub.yaml)
   --no-color               Disable colored output
   -h, --help               Show help information
   -v, --version            Show version information
@@ -759,6 +912,7 @@ EXIT CODES:
 EXAMPLES:
   smartpub
   smartpub check
+  smartpub check -C pkgs/app               # Analyze only a sub-package
   smartpub check --no-fail-on-violations   # warn-only, always exits 0
 
   smartpub clean

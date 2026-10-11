@@ -1,6 +1,19 @@
 # 📄 Changelog
 ---
 
+### **[1.2.0] – 2026-10-11**
+
+#### ✨ What’s New
+
+* **Monorepo & Pub Workspace Support**:
+  * Added `-C` / `--directory` command-line option to target sub-packages or subdirectories directly.
+  * Added automated Dart/Flutter Pub Workspace detection at root `pubspec.yaml` (`workspace: [...]`).
+  * Running `smartpub check` at the workspace root automatically analyzes the root package and traverses all member packages, aggregating violation reports.
+  * Running `smartpub clean` at the workspace root automatically applies fixes and safety backups across all workspace member packages.
+  * Added fallback configuration inheritance: sub-packages without their own `smartpub.yaml` automatically inherit root workspace configuration settings.
+
+---
+
 ### **[1.1.1] – 2026-07-06**
 
 #### ✨ What’s New
