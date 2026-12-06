@@ -93,6 +93,15 @@ class EmbeddedModelWeights {
     'iconsax_plus': CategoryTaxonomy.uiComponents,
     'liquid_swipe': CategoryTaxonomy.uiComponents,
     'random_color': CategoryTaxonomy.uiComponents,
+    'badges': CategoryTaxonomy.uiComponents,
+    'dots_indicator': CategoryTaxonomy.uiComponents,
+    'smooth_page_indicator': CategoryTaxonomy.uiComponents,
+    'expandable_text': CategoryTaxonomy.uiComponents,
+    'numberpicker': CategoryTaxonomy.uiComponents,
+    'flutter_typeahead': CategoryTaxonomy.uiComponents,
+    'hidden_drawer_menu': CategoryTaxonomy.uiComponents,
+    'intro_views_flutter': CategoryTaxonomy.uiComponents,
+    'sliding_up_panel': CategoryTaxonomy.uiComponents,
 
     // Navigation
     'go_router': CategoryTaxonomy.navigation,
@@ -161,6 +170,9 @@ class EmbeddedModelWeights {
     'health': CategoryTaxonomy.mediaCamera,
     'file_selector': CategoryTaxonomy.mediaCamera,
     'zxing_lib': CategoryTaxonomy.mediaCamera,
+    'audiotags': CategoryTaxonomy.mediaCamera,
+    'youtube_explode_dart': CategoryTaxonomy.mediaCamera,
+    'audioplayer': CategoryTaxonomy.mediaCamera,
 
     // ML & AI
     'google_mlkit_text_recognition': CategoryTaxonomy.mlAi,
@@ -200,9 +212,20 @@ class EmbeddedModelWeights {
     'riverpod_generator': CategoryTaxonomy.developmentTools,
     'auto_route_generator': CategoryTaxonomy.developmentTools,
     'flutter_launcher_icons': CategoryTaxonomy.developmentTools,
+    'icons_launcher': CategoryTaxonomy.developmentTools,
+    'launcher_icons': CategoryTaxonomy.developmentTools,
+    'icon_font_generator': CategoryTaxonomy.developmentTools,
+    'change_app_package_name': CategoryTaxonomy.developmentTools,
+    'device_preview': CategoryTaxonomy.developmentTools,
+    'dart_code_metrics': CategoryTaxonomy.developmentTools,
+    'flutter_ume_kit_dio': CategoryTaxonomy.developmentTools,
+    'flutter_ume_kit_ui': CategoryTaxonomy.developmentTools,
     'flutter_native_splash': CategoryTaxonomy.developmentTools,
 
     // Utilities
+    'pay': CategoryTaxonomy.utilities,
+    'money_formatter': CategoryTaxonomy.utilities,
+    'flutter_displaymode': CategoryTaxonomy.utilities,
     'checked_yaml': CategoryTaxonomy.utilities,
     'ffi': CategoryTaxonomy.utilities,
     'clock': CategoryTaxonomy.utilities,
@@ -375,6 +398,9 @@ class EmbeddedModelWeights {
       'swipe': 2.6,
       'color': 2.4,
       'colors': 2.4,
+      'badge': 2.6,
+      'badges': 2.6,
+      'indicator': 2.6,
     },
     CategoryTaxonomy.navigation: <String, double>{
       'router': 3.5,
@@ -549,6 +575,7 @@ class EmbeddedModelWeights {
       'yaml': 2.0,
       'splash': 2.8,
       'launcher': 1.8,
+      'ume': 2.8,
     },
     CategoryTaxonomy.utilities: <String, double>{
       'utility': 3.0,

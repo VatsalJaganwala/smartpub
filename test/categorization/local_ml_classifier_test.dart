@@ -497,6 +497,33 @@ void main() {
             .primaryCategory,
         equals(CategoryTaxonomy.utilities),
       );
+      expect(
+        classifier
+            .classify(const PackageContext(
+                packageName: 'icons_launcher', isDevDependency: true))
+            .primaryCategory,
+        equals(CategoryTaxonomy.developmentTools),
+      );
+      expect(
+        classifier
+            .classify(const PackageContext(
+                packageName: 'flutter_ume_kit_dio', isDevDependency: true))
+            .primaryCategory,
+        equals(CategoryTaxonomy.developmentTools),
+      );
+      expect(
+        classifier
+            .classify(const PackageContext(packageName: 'badges'))
+            .primaryCategory,
+        equals(CategoryTaxonomy.uiComponents),
+      );
+      expect(
+        classifier
+            .classify(
+                const PackageContext(packageName: 'smooth_page_indicator'))
+            .primaryCategory,
+        equals(CategoryTaxonomy.uiComponents),
+      );
     });
   });
 }

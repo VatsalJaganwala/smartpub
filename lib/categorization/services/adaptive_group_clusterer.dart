@@ -46,7 +46,8 @@ class AdaptiveGroupClusterer {
     final Set<String> pinnedOverrides = <String>{};
 
     for (final DependencyInfo dep in dependencies) {
-      if (dep.name == AnalysisConfig.flutterSdk) {
+      if (dep.name == AnalysisConfig.flutterSdk ||
+          dep.name == 'flutter_localizations') {
         grouped
             .putIfAbsent(CategoryTaxonomy.sdk, () => <DependencyInfo>[])
             .add(dep);

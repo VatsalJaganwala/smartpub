@@ -46,11 +46,11 @@ class LocalCategorizer {
         <String, ClassificationPrediction>{};
 
     for (final DependencyInfo dep in dependencies) {
-      if (dep.name == 'flutter') {
-        predictions[dep.name] = const ClassificationPrediction(
-          packageName: 'flutter',
+      if (dep.name == 'flutter' || dep.name == 'flutter_localizations') {
+        predictions[dep.name] = ClassificationPrediction(
+          packageName: dep.name,
           primaryCategory: CategoryTaxonomy.sdk,
-          rankedCategories: <String>[CategoryTaxonomy.sdk],
+          rankedCategories: const <String>[CategoryTaxonomy.sdk],
           confidence: 1.0,
           margin: 1.0,
         );

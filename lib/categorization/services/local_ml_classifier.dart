@@ -201,8 +201,13 @@ class LocalMlClassifier {
     if (context.isDevDependency) {
       scores[CategoryTaxonomy.testing] = scores[CategoryTaxonomy.testing]! +
           (context.usedInTestOnly ? 2.2 : 0.8);
+      final bool looksLikeDevTool = context.packageName.contains('launcher') ||
+          context.packageName.contains('generator') ||
+          context.packageName.contains('ume') ||
+          context.packageName.contains('lint');
       scores[CategoryTaxonomy.developmentTools] =
-          scores[CategoryTaxonomy.developmentTools]! + 1.2;
+          scores[CategoryTaxonomy.developmentTools]! +
+              (looksLikeDevTool ? 3.2 : 1.2);
     } else if (context.usedInTestOnly && !context.usedInLib) {
       scores[CategoryTaxonomy.testing] =
           scores[CategoryTaxonomy.testing]! + 1.4;
