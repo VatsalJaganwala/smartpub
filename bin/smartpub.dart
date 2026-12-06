@@ -13,10 +13,14 @@ import 'package:path/path.dart' as path;
 import 'package:smartpub/categorization/gems_integration.dart';
 import 'package:smartpub/categorization/grouping_service.dart';
 import 'package:smartpub/core/analyzer.dart';
+import 'package:smartpub/core/asset_analyzer.dart';
 import 'package:smartpub/core/config.dart';
+import 'package:smartpub/core/models/asset_info.dart';
 import 'package:smartpub/core/models/dependency_info.dart';
 import 'package:smartpub/core/models/smartpub_config.dart';
+import 'package:smartpub/core/models/unused_file_info.dart';
 import 'package:smartpub/core/strings.dart';
+import 'package:smartpub/core/unused_files_analyzer.dart';
 import 'package:smartpub/core/workspace.dart';
 import 'package:smartpub/services/apply_service.dart';
 import 'package:smartpub/services/backup_service.dart';
@@ -75,11 +79,12 @@ class SmartPubCLI {
       String command = args.rest.isEmpty ? '' : args.rest.first;
       bool apply = args['apply'] == true;
       bool interactive = args['interactive'] == true;
+      bool deleteFiles = args['delete'] == true;
 
       // If user typed `smartpub` without commands in an interactive terminal,
       // present the arrow-key multi-option selector menu.
       if (command.isEmpty) {
-        if (stdin.hasTerminal && !apply && !interactive) {
+        if (stdin.hasTerminal && !apply && !interactive && !deleteFiles) {
           final MenuItem? selection = await _promptInteractiveMenu();
           if (selection == null || selection.id == 'exit') {
             exit(ExitCodes.success);
@@ -101,6 +106,20 @@ class SmartPubCLI {
             case 'group_apply':
               command = 'group';
               apply = true;
+              break;
+            case 'files':
+              command = 'files';
+              break;
+            case 'files_delete':
+              command = 'files';
+              deleteFiles = true;
+              break;
+            case 'assets':
+              command = 'assets';
+              break;
+            case 'assets_delete':
+              command = 'assets';
+              deleteFiles = true;
               break;
             case 'restore':
               command = 'restore';
@@ -167,6 +186,7 @@ class SmartPubCLI {
         targetDirectory: targetDirectory,
         configPath: configPath,
         failOnViolations: failOnViolations,
+        deleteFiles: deleteFiles,
       );
     } on Exception catch (e) {
       _output.printError('Error: $e');
@@ -184,6 +204,9 @@ class SmartPubCLI {
       ..addFlag('apply', help: 'Apply changes automatically', negatable: false)
       ..addFlag('interactive',
           help: 'Review and confirm changes interactively', negatable: false)
+      ..addFlag('delete',
+          help: 'Safely delete unused files found by files / assets',
+          negatable: false)
       ..addFlag('no-color', help: 'Disable colored output', negatable: false)
       ..addFlag(
         'no-fail-on-violations',
@@ -227,11 +250,48 @@ class SmartPubCLI {
       }
     }
 
+    // files does not support --apply or --interactive
+    if (command == 'files') {
+      if (apply) {
+        _output.printError('❌ --apply cannot be used with files');
+        print('   Use: smartpub files --delete');
+        exit(ExitCodes.invalidArguments);
+      }
+      if (interactive) {
+        _output.printError('❌ --interactive cannot be used with files');
+        print('   Use: smartpub files --delete');
+        exit(ExitCodes.invalidArguments);
+      }
+    }
+
+    // assets does not support --apply or --interactive
+    if (command == 'assets') {
+      if (apply) {
+        _output.printError('❌ --apply cannot be used with assets');
+        print('   Use: smartpub assets --delete');
+        exit(ExitCodes.invalidArguments);
+      }
+      if (interactive) {
+        _output.printError('❌ --interactive cannot be used with assets');
+        print('   Use: smartpub assets --delete');
+        exit(ExitCodes.invalidArguments);
+      }
+    }
+
     // Validate command exists
-    if (!['check', 'clean', 'group', 'restore', 'update', 'init']
-        .contains(command)) {
+    if (![
+      'check',
+      'clean',
+      'group',
+      'restore',
+      'update',
+      'init',
+      'files',
+      'assets'
+    ].contains(command)) {
       _output.printError('❌ Unknown command: $command');
-      print('   Valid commands: check, clean, group, init, restore, update');
+      print(
+          '   Valid commands: check, clean, group, init, restore, update, files, assets');
       exit(ExitCodes.invalidArguments);
     }
   }
@@ -271,6 +331,19 @@ class SmartPubCLI {
         icon: '🚀',
         label: 'Apply Categorization',
         description: 'Reorganize pubspec.yaml into clean categorized sections',
+      ),
+      MenuItem(
+        id: 'files',
+        icon: '📄',
+        label: 'Unused Files',
+        description: 'Detect unreachable dead .dart files in lib/',
+      ),
+      MenuItem(
+        id: 'assets',
+        icon: '📦',
+        label: 'Asset Hygiene',
+        description:
+            'Detect unreferenced assets and missing pubspec declarations',
       ),
       MenuItem(
         id: 'restore',
@@ -314,6 +387,7 @@ class SmartPubCLI {
     required String targetDirectory,
     String? configPath,
     bool failOnViolations = true,
+    bool deleteFiles = false,
   }) async {
     print(Strings.appTitle);
     print('');
@@ -322,7 +396,7 @@ class SmartPubCLI {
     await _checkForUpdatesQuietly();
 
     // Print intent message
-    _printIntent(command, apply, interactive);
+    _printIntent(command, apply, interactive, deleteFiles: deleteFiles);
 
     // Resolve packages to process
     final List<String> packages =
@@ -423,6 +497,93 @@ class SmartPubCLI {
           exit(ExitCodes.violationsFound);
         }
         exit(ExitCodes.success);
+      } else if (command == 'files') {
+        bool hasAnyUnused = false;
+
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final UnusedFilesAnalyzer analyzer =
+              UnusedFilesAnalyzer(projectPath: pkg, config: pkgConfig);
+          final UnusedFilesResult result = await analyzer.analyze();
+          _output.printUnusedFiles(result);
+
+          if (result.hasUnusedFiles) {
+            hasAnyUnused = true;
+            if (deleteFiles) {
+              int deletedCount = 0;
+              for (final file in result.unusedFiles) {
+                final f = File(path.join(pkg, file.path));
+                if (f.existsSync()) {
+                  f.deleteSync();
+                  _output.printSuccess('Deleted: ${file.path}');
+                  deletedCount++;
+                }
+              }
+              _output.printSuccess(
+                  'Deleted $deletedCount unused file(s) in $pkgName.');
+            }
+          }
+        }
+
+        print('');
+        if (!hasAnyUnused || deleteFiles) {
+          exit(ExitCodes.success);
+        }
+
+        _output.printInfo(
+            '💡 To delete these dead files: smartpub files --delete');
+        if (failOnViolations) {
+          exit(ExitCodes.violationsFound);
+        } else {
+          _output.printInfo(
+              '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+          exit(ExitCodes.success);
+        }
+      } else if (command == 'assets') {
+        bool hasAnyViolations = false;
+
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final AssetAnalyzer analyzer =
+              AssetAnalyzer(projectPath: pkg, config: pkgConfig);
+          final AssetScanResult result = await analyzer.analyze();
+          _output.printAssets(result);
+
+          if (result.hasViolations) {
+            hasAnyViolations = true;
+            if (deleteFiles) {
+              int deletedCount = 0;
+              for (final asset in result.unusedAssets) {
+                deletedCount += await asset.deleteFromDisk(pkg);
+              }
+              _output.printSuccess(
+                  'Deleted $deletedCount unused asset file(s) in $pkgName.');
+            }
+          }
+        }
+
+        print('');
+        if (!hasAnyViolations || deleteFiles) {
+          exit(ExitCodes.success);
+        }
+
+        _output
+            .printInfo('💡 To delete unused assets: smartpub assets --delete');
+        if (failOnViolations) {
+          exit(ExitCodes.violationsFound);
+        } else {
+          _output.printInfo(
+              '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+          exit(ExitCodes.success);
+        }
       }
     }
 
@@ -431,6 +592,26 @@ class SmartPubCLI {
     if (pkg != '.') {
       final String pkgName = PubWorkspace.getPackageName(pkg);
       _output.printPackageHeader(pkgName, packagePath: pkg);
+    }
+
+    if (command == 'files') {
+      await _handleFiles(
+        pkg,
+        config,
+        deleteFiles: deleteFiles,
+        failOnViolations: failOnViolations,
+      );
+      return;
+    }
+
+    if (command == 'assets') {
+      await _handleAssets(
+        pkg,
+        config,
+        deleteFiles: deleteFiles,
+        failOnViolations: failOnViolations,
+      );
+      return;
     }
 
     _output.printInfo(Strings.scanningDependencies);
@@ -498,7 +679,8 @@ class SmartPubCLI {
   }
 
   /// Print what the command will do
-  void _printIntent(String command, bool apply, bool interactive) {
+  void _printIntent(String command, bool apply, bool interactive,
+      {bool deleteFiles = false}) {
     if (command == 'check') {
       _output.printInfo(
           '🔍 Previewing unused dependencies (no changes will be made)');
@@ -516,8 +698,102 @@ class SmartPubCLI {
       } else {
         _output.printInfo('🗂️  Previewing dependency categorization');
       }
+    } else if (command == 'files') {
+      if (deleteFiles) {
+        _output
+            .printInfo('🗑️  Finding and deleting unused Dart files in lib/');
+      } else {
+        _output.printInfo(
+            '🔍 Previewing unused / unreachable Dart files in lib/ (no changes will be made)');
+      }
+    } else if (command == 'assets') {
+      if (deleteFiles) {
+        _output.printInfo('🗑️  Finding and deleting unused assets on disk');
+      } else {
+        _output.printInfo(
+            '📦 Scanning assets and pubspec declarations (no changes will be made)');
+      }
     }
     print('');
+  }
+
+  /// Handle 'files' command - detect or delete unused Dart files.
+  Future<void> _handleFiles(
+    String projectPath,
+    SmartpubConfig config, {
+    bool deleteFiles = false,
+    bool failOnViolations = true,
+  }) async {
+    final UnusedFilesAnalyzer analyzer =
+        UnusedFilesAnalyzer(projectPath: projectPath, config: config);
+    final UnusedFilesResult result = await analyzer.analyze();
+    _output.printUnusedFiles(result);
+
+    if (!result.hasUnusedFiles) {
+      exit(ExitCodes.success);
+    }
+
+    if (deleteFiles) {
+      int deletedCount = 0;
+      for (final file in result.unusedFiles) {
+        final File f = File(path.join(projectPath, file.path));
+        if (f.existsSync()) {
+          f.deleteSync();
+          _output.printSuccess('Deleted: ${file.path}');
+          deletedCount++;
+        }
+      }
+      _output.printSuccess('Deleted $deletedCount unused file(s).');
+      exit(ExitCodes.success);
+    }
+
+    print('');
+    _output.printInfo('💡 To delete these dead files: smartpub files --delete');
+
+    if (failOnViolations) {
+      exit(ExitCodes.violationsFound);
+    } else {
+      _output.printInfo(
+          '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+      exit(ExitCodes.success);
+    }
+  }
+
+  /// Handle 'assets' command - detect unused assets and missing declarations.
+  Future<void> _handleAssets(
+    String projectPath,
+    SmartpubConfig config, {
+    bool deleteFiles = false,
+    bool failOnViolations = true,
+  }) async {
+    final AssetAnalyzer analyzer =
+        AssetAnalyzer(projectPath: projectPath, config: config);
+    final AssetScanResult result = await analyzer.analyze();
+    _output.printAssets(result);
+
+    if (!result.hasViolations) {
+      exit(ExitCodes.success);
+    }
+
+    if (deleteFiles) {
+      int deletedCount = 0;
+      for (final asset in result.unusedAssets) {
+        deletedCount += await asset.deleteFromDisk(projectPath);
+      }
+      _output.printSuccess('Deleted $deletedCount unused asset file(s).');
+      exit(ExitCodes.success);
+    }
+
+    print('');
+    _output.printInfo('💡 To delete unused assets: smartpub assets --delete');
+
+    if (failOnViolations) {
+      exit(ExitCodes.violationsFound);
+    } else {
+      _output.printInfo(
+          '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+      exit(ExitCodes.success);
+    }
   }
 
   /// Handle 'check' command - preview only.
@@ -888,6 +1164,8 @@ USAGE:
 COMMANDS:
   check        Preview violations — unused deps, misplaced deps (default)
   clean        Remove unused / misplaced dependencies
+  files        Find unreferenced / dead Dart files in lib/
+  assets       Find unreferenced assets and missing declarations
   group        Preview dependency categorization
   init         Initialize a default smartpub.yaml configuration file
   restore      Restore pubspec.yaml from backup
@@ -897,6 +1175,7 @@ OPTIONS:
   -C, --directory <path>   Run in this subdirectory or workspace package
   --apply                  Apply changes automatically
   --interactive            Review and confirm changes interactively
+  --delete                 Delete unused files found by smartpub files / assets
   --no-fail-on-violations  Exit 0 even when violations are found (warn-only)
   --config <path>          Path to custom config file (default: smartpub.yaml)
   --no-color               Disable colored output
@@ -914,6 +1193,11 @@ EXAMPLES:
   smartpub check
   smartpub check -C pkgs/app               # Analyze only a sub-package
   smartpub check --no-fail-on-violations   # warn-only, always exits 0
+
+  smartpub files                           # Find dead Dart files in lib/
+  smartpub files --delete                  # Safely delete dead Dart files
+  smartpub assets                          # Find unused / missing assets
+  smartpub assets --delete                 # Delete unused assets
 
   smartpub clean
   smartpub clean --interactive

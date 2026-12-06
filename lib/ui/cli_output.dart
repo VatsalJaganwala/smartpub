@@ -7,7 +7,9 @@ library;
 import 'package:ansicolor/ansicolor.dart';
 import '../core/analyzer.dart';
 import '../core/config.dart';
+import '../core/models/asset_info.dart';
 import '../core/models/dependency_info.dart';
+import '../core/models/unused_file_info.dart';
 
 /// CLI output formatter class
 class CLIOutput {
@@ -284,6 +286,106 @@ class CLIOutput {
       print(yellow('${OutputConfig.warningEmoji} $message'));
     } else {
       print('WARNING: $message');
+    }
+  }
+
+  /// Print unused files analysis results
+  void printUnusedFiles(UnusedFilesResult result) {
+    _printSectionHeader('Unused Files Analysis');
+
+    print('Scanned ${result.totalFilesScanned} Dart file(s) across lib/.');
+    print(
+        'Identified ${result.entrypoints.length} entrypoint(s) as reachability roots.');
+    print('');
+
+    if (!result.hasUnusedFiles) {
+      _printSuccess(
+          'No unused files found! All files in lib/ are reachable from entrypoints.');
+      return;
+    }
+
+    _printSubHeader(
+        '${OutputConfig.warningEmoji} Found ${result.unusedFiles.length} unused Dart file(s):');
+    for (final file in result.unusedFiles) {
+      final lineInfo = '${file.lineCount} line(s) · ${file.formattedSize}';
+      if (!ansiColorDisabled) {
+        final red = AnsiPen()..red();
+        final gray = AnsiPen()..gray(level: 0.7);
+        print('  ${red(file.path)} ${gray('($lineInfo)')}');
+      } else {
+        print('  ${file.path} ($lineInfo)');
+      }
+    }
+
+    print('');
+    _printWarning(
+        'Total dead code: ${result.totalDeadLines} lines (~${result.formattedDeadSize})');
+  }
+
+  /// Print asset hygiene results (unused assets and missing declarations)
+  void printAssets(AssetScanResult result) {
+    _printSectionHeader('Asset Analysis');
+
+    print(
+        'Discovered ${result.totalAssetCount} asset file(s) (${result.formattedTotalSize} total).');
+    print('');
+
+    if (result.missingDeclarations.isNotEmpty) {
+      if (!ansiColorDisabled) {
+        final red = AnsiPen()..red(bold: true);
+        print(red('🚨 Missing Asset Declarations in pubspec.yaml:'));
+      } else {
+        print('ERROR: Missing Asset Declarations in pubspec.yaml:');
+      }
+
+      for (final missing in result.missingDeclarations) {
+        final refStr = missing.references.isNotEmpty
+            ? '  used in ${missing.references.first.filePath}:${missing.references.first.lineNumber}'
+            : '';
+        final status = missing.existsOnDisk
+            ? '(Warning: Present on disk but missing from pubspec.yaml; will throw in release builds!)'
+            : '(Error: File not found on disk; broken reference!)';
+
+        if (!ansiColorDisabled) {
+          final yellow = AnsiPen()..yellow();
+          final gray = AnsiPen()..gray(level: 0.7);
+          print('  ${yellow(missing.assetPath)}$refStr');
+          print('    ${gray(status)}');
+        } else {
+          print('  ${missing.assetPath}$refStr');
+          print('    $status');
+        }
+      }
+      print('');
+    }
+
+    if (result.unusedAssets.isNotEmpty) {
+      if (!ansiColorDisabled) {
+        final yellow = AnsiPen()..yellow(bold: true);
+        print(yellow('⚠️  Unused Assets (never referenced in code):'));
+      } else {
+        print('WARNING: Unused Assets (never referenced in code):');
+      }
+
+      for (final asset in result.unusedAssets) {
+        final variantInfo = asset.variants.isNotEmpty
+            ? ' [+${asset.variants.length} variant(s)]'
+            : '';
+        final sizeInfo = '(${asset.formattedSize}$variantInfo)';
+        if (!ansiColorDisabled) {
+          final gray = AnsiPen()..gray(level: 0.7);
+          print('  ${asset.logicalPath.padRight(40)} ${gray(sizeInfo)}');
+        } else {
+          print('  ${asset.logicalPath.padRight(40)} $sizeInfo');
+        }
+      }
+      print('');
+      _printWarning('Potential bundle savings: ~${result.formattedSavings}');
+    }
+
+    if (!result.hasViolations) {
+      _printSuccess(
+          'All assets are properly declared in pubspec.yaml and referenced in code!');
     }
   }
 }

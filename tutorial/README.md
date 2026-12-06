@@ -52,6 +52,14 @@ smartpub check -C packages/my_pkg
 
 When run at the root of a Dart/Flutter Pub Workspace (`workspace: [...]` in `pubspec.yaml`), `smartpub check` and `smartpub clean` automatically traverse all workspace member packages and inherit root `smartpub.yaml` settings if a member has no local config.
 
+To scan for unreachable Dart files or unused/missing assets:
+```bash
+smartpub files            # Preview dead Dart files in lib/
+smartpub files --delete   # Safely remove dead Dart files
+smartpub assets           # Preview unused or missing assets
+smartpub assets --delete  # Safely remove unused assets
+```
+
 For help and a list of all available CLI options:
 ```bash
 smartpub --help
