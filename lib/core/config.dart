@@ -10,7 +10,7 @@ class AppConfig {
   static const String appName = 'SmartPub';
 
   /// Current version of the application
-  static const String version = '1.1.1';
+  static const String version = '1.2.0';
 
   /// Application description
   static const String description = 'Flutter Dependency Analyzer';

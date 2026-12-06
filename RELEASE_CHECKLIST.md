@@ -2,6 +2,11 @@
 
 Use this checklist to ensure that every release of SmartPub is stable, correctly versioned, and free of regressions before publishing to pub.dev.
 
+## 0. Branching & Release Cadence Policy
+- **Release-Ready `main`**: `main` only contains released (or release-ready) code. Do **not** keep unreleased features or `[Unreleased]` changelog sections on `main`.
+- **Feature Branches (`feat/*`)**: Develop new features on dedicated `feat/*` branches (e.g., `feat/v1.3.0-file-asset-hygiene`) and merge into `main` only when ready to release (typically 1–2 features per minor version).
+- **Git Tags**: Tag every release on `main` (`git tag vX.Y.Z`) upon completion of this checklist.
+
 ---
 
 ## 1. Versioning & Changelog

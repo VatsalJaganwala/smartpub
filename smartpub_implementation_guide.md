@@ -2,6 +2,17 @@
 
 A checklist implementation guide for smartpub.
 
+## Release Timeline (1–2 Features per Minor Release)
+
+> `main` stays release-ready with only shipped features. Unreleased features live on `feat/*` branches and are merged into `main` + `CHANGELOG.md` only when ready to release.
+
+| Version | Scope | Branch / Status |
+| :--- | :--- | :--- |
+| **v1.2.0** | Monorepo & Pub Workspace Support + Interactive Menu | `main` — Ready to tag & publish |
+| **v1.3.0** | Unused Dart Files + Unused & Missing Assets Scanner | `feat/v1.3.0-file-asset-hygiene` (staged on `feat/phase2-staging`) |
+| **v1.4.0** | Transitive Dependency Visibility (`smartpub why`) + Unused Declarations & Dead Element Analysis | `feat/v1.4.0-transitive-dead-code` (staged on `feat/phase2-staging`) |
+| **Phase 3 & 4** | Dependency Health, Version Intelligence & CI/CD Ecosystem | Planned after `v1.4.0` ships |
+
 ---
 
 ## Phase 1 — critical parity

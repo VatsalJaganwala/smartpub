@@ -27,7 +27,7 @@ void main(List<String> args) async {
     _VerificationStep(
       name: 'Automated Tests',
       command: 'dart',
-      args: <String>['test'],
+      args: <String>['test', '--concurrency=1'],
       fixHint: 'Fix failing unit and integration tests or write missing tests.',
     ),
   ];

@@ -62,7 +62,7 @@ void main() {}
         () async {
       final ProcessResult result = await Process.run(
         'dart',
-        <String>['run', smartpubBin, 'check', '--no-color'],
+        <String>[smartpubBin, 'check', '--no-color'],
         workingDirectory: fixture.tempDir.path,
       );
 
@@ -80,7 +80,6 @@ void main() {}
       final ProcessResult result = await Process.run(
         'dart',
         <String>[
-          'run',
           smartpubBin,
           'check',
           '--no-fail-on-violations',
@@ -100,7 +99,6 @@ void main() {}
       final ProcessResult cleanResult = await Process.run(
         'dart',
         <String>[
-          'run',
           smartpubBin,
           'check',
           '-C',
@@ -118,7 +116,6 @@ void main() {}
       final ProcessResult dirtyResult = await Process.run(
         'dart',
         <String>[
-          'run',
           smartpubBin,
           'check',
           '-C',
@@ -137,7 +134,6 @@ void main() {}
       final ProcessResult result = await Process.run(
         'dart',
         <String>[
-          'run',
           smartpubBin,
           'check',
           '-C',
@@ -158,7 +154,6 @@ void main() {}
       final ProcessResult result = await Process.run(
         'dart',
         <String>[
-          'run',
           smartpubBin,
           'check',
           '-C',

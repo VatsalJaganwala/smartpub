@@ -1,10 +1,12 @@
 # 📄 Changelog
 ---
 
-### **[1.2.0] – 2026-10-11**
+### **[1.2.0] – 2026-12-06**
 
 #### ✨ What’s New
 
+* **Interactive Menu & CLI Polish**:
+  * Added interactive menu mode and strict type safety improvements across core analyzers.
 * **Monorepo & Pub Workspace Support**:
   * Added `-C` / `--directory` command-line option to target sub-packages or subdirectories directly.
   * Added automated Dart/Flutter Pub Workspace detection at root `pubspec.yaml` (`workspace: [...]`).

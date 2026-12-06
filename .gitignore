@@ -17,7 +17,7 @@ migrate_working_dir/
 *.ipr
 *.iws
 .idea/
-
+.agents/skills/
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
@@ -46,3 +46,6 @@ app.*.map.json
 
 # SmartPub safety backups
 *.bak
+
+# Sandbox test environment
+.sandbox/

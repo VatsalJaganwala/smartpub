@@ -6,6 +6,9 @@ library;
 
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'models/package_suggestion.dart';
+
+export 'models/package_suggestion.dart';
 
 /// Service for submitting package categorization suggestions
 class SuggestionService {
@@ -71,22 +74,4 @@ class SuggestionService {
 
     return successCount;
   }
-}
-
-/// Package suggestion data structure
-class PackageSuggestion {
-  PackageSuggestion({
-    required this.packageName,
-    required this.categories,
-    this.notes,
-  });
-
-  /// Package name
-  final String packageName;
-
-  /// Suggested categories
-  final List<String> categories;
-
-  /// Optional notes
-  final String? notes;
 }
