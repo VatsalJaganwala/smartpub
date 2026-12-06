@@ -211,6 +211,28 @@ smartpub assets --delete  # Safely delete unused asset files from disk
 
 ---
 
+### `why <pkg>` & `transitives`
+
+Trace why a package is in your dependency tree or scan for undeclared transitive imports:
+
+```bash
+smartpub why crypto       # Show dependency chain(s) for crypto
+smartpub transitives      # Flag undeclared transitive packages imported in code
+```
+
+---
+
+### `deadcode`
+
+Detect unused functions, variables, and unreachable code:
+
+```bash
+smartpub deadcode
+smartpub check --declarations
+```
+
+---
+
 ### `update`
 
 Update SmartPub to the latest version.
@@ -227,6 +249,7 @@ smartpub update
 --apply                  Apply changes automatically
 --interactive            Review and confirm changes interactively
 --delete                 Delete unused files/assets found by files or assets
+--declarations           Check for unused declarations and dead elements
 --no-fail-on-violations  Exit 0 even when violations are found (warn-only mode)
 --no-color               Disable colored output (CI-friendly)
 --config <path>          Path to custom config file (default: smartpub.yaml)

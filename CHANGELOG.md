@@ -1,6 +1,22 @@
 # 📄 Changelog
 ---
 
+### **[1.4.0] – 2026-12-06**
+
+#### ✨ What’s New
+
+* **Transitive Dependency Visibility (`smartpub why <pkg>` & `smartpub transitives`)**:
+  * Trace dependency resolution chains from root `pubspec.yaml` through `pubspec.lock` to see why any package is present in your project.
+  * Scan source code for undeclared transitive dependencies imported directly without a `pubspec.yaml` entry.
+* **Dead Code & Unused Declarations (`smartpub deadcode` & `check --declarations`)**:
+  * Detect unused functions, variables, private fields, and unreachable code across the project using Dart analyzer diagnostics.
+
+#### 🐛 Bug Fixes
+
+* **Conditional Import/Export Stubs**: Fixed `DependencyAnalyzer` and `TransitiveAnalyzer` so packages referenced only inside conditional `if (dart.library.*) 'package:...'` clauses (such as platform-specific stubs) are correctly detected as used.
+
+---
+
 ### **[1.3.0] – 2026-12-06**
 
 #### ✨ What’s New
