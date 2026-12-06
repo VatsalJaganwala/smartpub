@@ -207,9 +207,21 @@ smartpub update
 --no-fail-on-violations  Exit 0 even when violations are found (warn-only mode)
 --no-color               Disable colored output (CI-friendly)
 --config <path>          Path to custom config file (default: smartpub.yaml)
+-C, --directory <path>   Run SmartPub on a specific package or subdirectory
 -h, --help               Show help information
 -v, --version            Show version information
 ```
+
+---
+
+## 🧩 Monorepo & Pub Workspace Support
+
+SmartPub automatically detects Dart/Flutter Pub Workspaces (`workspace: [...]` in the root `pubspec.yaml`):
+
+* `smartpub check` at the workspace root analyzes the root and all workspace member packages, aggregating violation reports.
+* `smartpub clean` applies fixes and safety backups across all workspace member packages.
+* Member packages without their own `smartpub.yaml` inherit the root workspace configuration.
+* Use `-C <path>` / `--directory <path>` to target a specific sub-package directly.
 
 ---
 

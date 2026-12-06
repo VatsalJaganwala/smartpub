@@ -46,7 +46,11 @@ To check for dependency violations without modifying any files:
 smartpub
 # or explicitly:
 smartpub check
+# target a specific sub-package or directory:
+smartpub check -C packages/my_pkg
 ```
+
+When run at the root of a Dart/Flutter Pub Workspace (`workspace: [...]` in `pubspec.yaml`), `smartpub check` and `smartpub clean` automatically traverse all workspace member packages and inherit root `smartpub.yaml` settings if a member has no local config.
 
 For help and a list of all available CLI options:
 ```bash
