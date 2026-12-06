@@ -2,6 +2,7 @@
 library;
 
 import '../../core/models/dependency_info.dart';
+import 'grouping_kpi.dart';
 
 /// Grouped dependencies data structure
 class GroupedDependencies {
@@ -9,6 +10,7 @@ class GroupedDependencies {
   const GroupedDependencies({
     required this.grouped,
     required this.categoryOrder,
+    this.kpi,
   });
 
   /// Dependencies grouped by category
@@ -16,6 +18,9 @@ class GroupedDependencies {
 
   /// Order of categories
   final List<String> categoryOrder;
+
+  /// Internal KPI summary for adaptive grouping
+  final GroupingKpi? kpi;
 
   /// Get total number of packages
   int get totalPackages => grouped.values

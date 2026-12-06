@@ -10,8 +10,8 @@ import 'dart:io';
 import 'package:ansicolor/ansicolor.dart';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as path;
-import 'package:smartpub/categorization/gems_integration.dart';
 import 'package:smartpub/categorization/grouping_service.dart';
+import 'package:smartpub/categorization/services/local_categorizer.dart';
 import 'package:smartpub/core/analyzer.dart';
 import 'package:smartpub/core/asset_analyzer.dart';
 import 'package:smartpub/core/config.dart';
@@ -386,7 +386,7 @@ class SmartPubCLI {
         id: 'group',
         icon: '🗂️',
         label: 'Categorize & Group',
-        description: 'Preview functional grouping (FlutterGems categories)',
+        description: 'Preview context-aware dependency grouping',
       ),
       MenuItem(
         id: 'group_apply',
@@ -1146,22 +1146,18 @@ class SmartPubCLI {
     bool interactive, {
     String projectPath = '.',
   }) async {
-    // Initialize categorization with spinner (makes an HTTP call to FlutterGems)
-    final GemsIntegration gemsIntegration = await withSpinner(
-      label: 'Initializing FlutterGems data',
-      successLabel: 'FlutterGems data loaded',
-      task: () async {
-        final gems = GemsIntegration();
-        await gems.initialize();
-        return gems;
-      },
+    final LocalCategorizer categorizer = LocalCategorizer(
+      projectPath: projectPath,
     );
+    await categorizer.initialize();
 
     // Load overrides
-    final Map<String, String>? overrides = await loadGroupOverrides();
+    final Map<String, String>? overrides =
+        await loadGroupOverrides(projectPath: projectPath);
     final GroupingService groupingService = GroupingService(
-      gemsIntegration: gemsIntegration,
+      categorizer: categorizer,
       groupOverrides: overrides,
+      projectPath: projectPath,
     );
 
     // Separate dependencies by section
@@ -1174,7 +1170,7 @@ class SmartPubCLI {
             d.section == DependencySection.devDependencies)
         .toList();
 
-    // Group dependencies with spinner (may call external API per package)
+    // Group dependencies offline using local context & ML classification
     final GroupedDependencies groupedDeps = await withSpinner(
       label: 'Categorizing ${deps.length} dependencies',
       successLabel: 'Dependencies categorized',
@@ -1183,7 +1179,11 @@ class SmartPubCLI {
     final GroupedDependencies groupedDevDeps = await withSpinner(
       label: 'Categorizing ${devDeps.length} dev_dependencies',
       successLabel: 'Dev dependencies categorized',
-      task: () => groupingService.groupDependencies(devDeps),
+      task: () => groupingService.groupDependencies(
+        devDeps,
+        totalProjectImportedCount:
+            groupedDeps.kpi?.totalImportedCount ?? deps.length + devDeps.length,
+      ),
     );
 
     // Show preview
@@ -1207,14 +1207,16 @@ class SmartPubCLI {
           projectPath: projectPath);
     } else if (interactive) {
       // Interactive override
-      await _interactiveGrouping(groupingService, result.dependencies);
+      await _interactiveGrouping(
+        groupingService,
+        result.dependencies,
+        projectPath: projectPath,
+      );
     } else {
       // Preview only
       _output.printInfo('💡 To apply: smartpub group --apply');
       _output.printInfo(
           '💡 To customize categories: smartpub group --interactive');
-      print('');
-      _output.printInfo(Strings.flutterGemsCredit);
     }
   }
 
@@ -1239,8 +1241,11 @@ class SmartPubCLI {
     }
 
     try {
-      final String content =
-          await service.generateGroupedPubspec(deps, devDeps);
+      final String content = await service.generateGroupedPubspec(
+        deps,
+        devDeps,
+        projectPath: projectPath,
+      );
       await File(path.join(projectPath, FileConfig.pubspecFile))
           .writeAsString(content);
 
@@ -1248,10 +1253,8 @@ class SmartPubCLI {
         ..printBackupCreated()
         ..printSuccess(Strings.groupingSuccess);
 
-      // Beta disclaimer and credits
       print('');
       _output.printInfo(Strings.betaWarning);
-      _output.printInfo(Strings.flutterGemsCredit);
       exit(ExitCodes.success); // ✅ grouping applied
     } on Exception catch (e) {
       _output.printError('${Strings.failedToApplyGrouping}: $e');
@@ -1262,15 +1265,17 @@ class SmartPubCLI {
   /// Interactive grouping with category overrides
   Future<void> _interactiveGrouping(
     GroupingService service,
-    List<DependencyInfo> dependencies,
-  ) async {
+    List<DependencyInfo> dependencies, {
+    String projectPath = '.',
+  }) async {
     final bool shouldOverride = InteractiveGroupingService.promptYesNo(
       Strings.overrideQuestion,
     );
 
     if (shouldOverride) {
       final InteractiveGroupingService interactive = InteractiveGroupingService(
-        gemsIntegration: service.gemsIntegration,
+        categorizer: service.categorizer,
+        projectPath: projectPath,
       );
 
       interactive.showAvailableCategories();
@@ -1278,12 +1283,8 @@ class SmartPubCLI {
 
       _output.printInfo(Strings.overridesSaved);
       _output.printInfo(Strings.runWithGroupClean);
-      print('');
-      _output.printInfo(Strings.flutterGemsCredit);
     } else {
       _output.printInfo('💡 To apply: smartpub group --apply');
-      print('');
-      _output.printInfo(Strings.flutterGemsCredit);
     }
   }
 

@@ -1,77 +1,48 @@
-/// Package Suggestion Service
+/// Package Suggestion Service (Local Offline Learning).
 ///
-/// Handles submitting package categorization suggestions to the maintainers
-/// for packages not found in the FlutterGems database.
+/// Records user category overrides locally for the on-device classifier
+/// without sending data to third-party endpoints.
 library;
 
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'models/package_suggestion.dart';
+import 'services/local_ml_classifier.dart';
 
 export 'models/package_suggestion.dart';
 
-/// Service for submitting package categorization suggestions
+/// Service for recording local package categorization overrides.
 class SuggestionService {
+  /// Creates a local [SuggestionService].
   SuggestionService({
-    this.apiEndpoint = 'https://smartpub-api.example.com',
-  });
+    LocalMlClassifier? classifier,
+  }) : _classifier = classifier ?? LocalMlClassifier();
 
-  /// API endpoint for suggestions
-  final String apiEndpoint;
+  final LocalMlClassifier _classifier;
 
-  /// Submit a package categorization suggestion
+  /// Records a package categorization override locally.
   Future<bool> submitSuggestion({
     required String packageName,
     required List<String> categories,
     String? notes,
   }) async {
-    try {
-      final payload = {
-        'name': packageName,
-        'categories': categories,
-        'source': 'cli-suggestion',
-        'notes': notes ?? 'Suggested by SmartPub user',
-        'submittedAt': DateTime.now().toIso8601String(),
-      };
-
-      final response = await http.post(
-        Uri.parse('$apiEndpoint/suggest/package'),
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent':
-              'SmartPub/1.0 (+https://github.com/VatsalJaganwala/smartpub)',
-        },
-        body: jsonEncode(payload),
-      );
-
-      return response.statusCode == 200 || response.statusCode == 201;
-    } catch (e) {
-      // Silently fail for now - suggestions are optional
-      return false;
-    }
+    if (categories.isEmpty) return false;
+    await _classifier.initialize();
+    await _classifier.recordUserOverride(packageName, categories.first);
+    return true;
   }
 
-  /// Submit multiple suggestions in batch
+  /// Records multiple local categorization overrides.
   Future<int> submitBatchSuggestions(
     List<PackageSuggestion> suggestions,
   ) async {
     int successCount = 0;
-
-    for (final suggestion in suggestions) {
-      final success = await submitSuggestion(
+    for (final PackageSuggestion suggestion in suggestions) {
+      final bool ok = await submitSuggestion(
         packageName: suggestion.packageName,
         categories: suggestion.categories,
         notes: suggestion.notes,
       );
-
-      if (success) {
-        successCount++;
-      }
-
-      // Add small delay to be polite to the API
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (ok) successCount++;
     }
-
     return successCount;
   }
 }

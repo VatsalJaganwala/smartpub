@@ -1,70 +1,35 @@
-/// Simple package categorization service
+/// Package categorization service (offline client-side).
 library;
 
-import '../models/package_category.dart';
-import 'api_service.dart';
 import 'cache_service.dart';
+import 'local_categorizer.dart';
 
-/// Categorizes packages using: **local cache → API**.
+/// Categorizes packages locally without external APIs.
 class PackageCategorizer {
-  /// Creates a package categorizer
+  /// Creates a [PackageCategorizer].
   PackageCategorizer({
     required this.cacheService,
-    required this.apiService,
-  });
+    LocalCategorizer? localCategorizer,
+  }) : _localCategorizer = localCategorizer ?? LocalCategorizer();
 
   /// Local cache service
   final CacheService cacheService;
 
-  /// API service
-  final ApiService apiService;
+  final LocalCategorizer _localCategorizer;
 
-  /// Initialize the categorizer (load local cache)
+  /// Initialize the categorizer
   Future<void> initialize() async {
     await cacheService.initialize();
+    await _localCategorizer.initialize();
   }
 
-  /// Classify a package and return its primary category
-  /// Order: local cache → API
-  Future<String> classifyPackage(String packageName) async {
-    // Step 1: Check local cache first
-    final PackageCategory? cached = cacheService.get(packageName);
-    if (cached != null && cacheService.isValid(cached)) {
-      return cached.primaryCategory;
-    }
+  /// Classify a package and return its primary category locally
+  Future<String> classifyPackage(String packageName) async =>
+      _localCategorizer.classifyPackage(packageName);
 
-    // Step 2: Fetch from API (API has built-in heuristic fallback)
-    final PackageCategory? apiCategory =
-        await apiService.fetchPackage(packageName);
-    if (apiCategory != null) {
-      await cacheService.save(packageName, apiCategory);
-      return apiCategory.primaryCategory;
-    }
-
-    // Fallback if API fails
-    return 'Miscellaneous';
-  }
-
-  /// Get all categories for a package
-  /// Order: local cache → API
-  Future<List<String>> getPackageCategories(String packageName) async {
-    // Step 1: Check local cache first
-    final PackageCategory? cached = cacheService.get(packageName);
-    if (cached != null && cacheService.isValid(cached)) {
-      return cached.categories;
-    }
-
-    // Step 2: Fetch from API (API has built-in heuristic fallback)
-    final PackageCategory? apiCategory =
-        await apiService.fetchPackage(packageName);
-    if (apiCategory != null) {
-      await cacheService.save(packageName, apiCategory);
-      return apiCategory.categories;
-    }
-
-    // Fallback if API fails
-    return <String>['Miscellaneous'];
-  }
+  /// Get ranked categories for a package locally
+  Future<List<String>> getPackageCategories(String packageName) async =>
+      _localCategorizer.getPackageCategories(packageName);
 
   /// Clear the local cache
   Future<void> clearCache() async {

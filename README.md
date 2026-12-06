@@ -48,12 +48,11 @@ SmartPub focuses on **three core features**:
 * Allows preview before removal or relocation (missing dependency reporting is read-only)
 * Supports interactive confirmation for cleanups
 
-### 2️⃣ Dependency Categorization ``` (beta) ```
-#### [```Powered by FlutterGems```](https://fluttergems.dev/)
+### 2️⃣ Context-Aware Dependency Categorization
 
-* Groups dependencies into logical categories
-* Uses known ecosystem data
-* Supports preview, auto-apply, and interactive overrides
+* Groups dependencies into logical categories **100% offline** using on-device ML (no third-party APIs or scraping)
+* Uses local pub-cache metadata, import paths, co-imported packages, and imported dependency count to pick optimal groups
+* Supports preview, auto-apply, and interactive overrides with local learning
 
 ### 3️⃣ Persistent Configuration (`smartpub.yaml`)
 
