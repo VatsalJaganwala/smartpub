@@ -48,11 +48,11 @@ SmartPub focuses on **three core features**:
 * Allows preview before removal or relocation (missing dependency reporting is read-only)
 * Supports interactive confirmation for cleanups
 
-### 2️⃣ Context-Aware Dependency Categorization
+### 2️⃣ Dependency Categorization
 
-* Groups dependencies into logical categories **100% offline** using on-device ML (no third-party APIs or scraping)
-* Uses local pub-cache metadata, import paths, co-imported packages, and imported dependency count to pick optimal groups
-* Supports preview, auto-apply, and interactive overrides with local learning
+* Groups dependencies into logical categories with clean section comments in `pubspec.yaml`
+* Adapts grouping based on how packages are used in your project and the number of dependencies
+* Supports preview, auto-apply, and interactive category overrides (`group-overrides.yaml`)
 
 ### 3️⃣ Persistent Configuration (`smartpub.yaml`)
 
