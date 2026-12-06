@@ -11,7 +11,8 @@ A checklist implementation guide for smartpub.
 | **v1.2.0** | Monorepo & Pub Workspace Support + Interactive Menu | `main` — Released (`v1.2.0`) |
 | **v1.3.0** | Unused Dart Files + Unused & Missing Assets Scanner | `main` — Released (`v1.3.0`) |
 | **v1.4.0** | Transitive Dependency Visibility (`smartpub why`) + Unused Declarations & Dead Element Analysis | `main` — Released (`v1.4.0`) |
-| **Phase 3 & 4** | Dependency Health, Version Intelligence & CI/CD Ecosystem | Planned after `v1.4.0` ships |
+| **v1.5.0** | Offline Client-Side TF-IDF + Naive Bayes Dependency Grouping & Adaptive Clustering | `main` — Ready to tag & publish |
+| **Phase 3 & 4** | Dependency Health, Version Intelligence & CI/CD Ecosystem | Planned after `v1.5.0` ships |
 
 ---
 
@@ -440,7 +441,7 @@ License scan results:
 
 ---
 
-### [ ] Transitive dependency visibility
+### [x] Transitive dependency visibility
 * **Effort:** M | **Impact:** medium
 * *Show which declared deps are actually undeclared transitive imports*
 
@@ -656,7 +657,7 @@ test/
 
 ---
 
-### [ ] Release cadence + CHANGELOG discipline
+### [x] Release cadence + CHANGELOG discipline
 * **Effort:** ongoing | **Impact:** high
 * *Monthly releases signal the project is alive*
 

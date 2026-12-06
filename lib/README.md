@@ -21,11 +21,11 @@ Contains business logic services:
 - `update_checker.dart` - Checks for SmartPub updates
 
 ### 📁 `categorization/`
-Contains package categorization functionality:
-- `gems_integration.dart` - FlutterGems API integration
-- `grouping_service.dart` - Dependency grouping logic
-- `suggestion_service.dart` - Package suggestion handling
-- `models/` - Categorization-specific models (future)
+Contains offline client-side ML package categorization functionality:
+- `grouping_service.dart` - Dependency grouping and `pubspec.yaml` rendering
+- `suggestion_service.dart` - Local override learning recorder
+- `models/` - `taxonomy.dart`, `package_context.dart`, `grouping_kpi.dart`, `grouped_dependencies.dart`
+- `services/` - `package_context_extractor.dart`, `local_ml_classifier.dart`, `adaptive_group_clusterer.dart`, `local_categorizer.dart`
 
 ### 📁 `ui/`
 Contains user interface components:

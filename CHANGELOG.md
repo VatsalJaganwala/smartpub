@@ -1,6 +1,22 @@
 # 📄 Changelog
 ---
 
+### **[1.5.0] – 2026-12-06**
+
+#### ✨ What’s New
+
+* **100% Offline Client-Side ML Dependency Grouping (`smartpub group`)**:
+  * Replaced external FlutterGems web-scraping API calls with a pure-Dart **TF-IDF + Multinomial Naive Bayes** classifier (`tool/train_ml_model.dart`, `LocalMlClassifier`).
+  * **Multi-Signal Context Extraction (`PackageContextExtractor`)**: Reads local `.dart_tool/package_config.json` and `$PUB_CACHE` `pubspec.yaml` metadata (`description`, `topics`, `dependencies`) alongside project usage signals (import counts, directory tokens, co-imported neighbors).
+  * **Adaptive Grouping & Internal KPIs (`AdaptiveGroupClusterer`)**: Adjusts group granularity (`compact` `< 8`, `standard` `8–17`, `detailed` `>= 18` imported dependencies) and consolidates sparse singletons while preserving explicit `group-overrides.yaml` entries.
+  * **Local Override Learning**: Overrides from `smartpub group --interactive` persist to `~/.smartpub/local_model_priors.json` so the client model adapts locally without third-party servers.
+
+#### 🗑️ Removed
+
+* Removed the external Cloudflare Worker / FlutterGems scraping client (`ApiService` and `CATEGORIZATION_BACKEND_API.md`); `GemsIntegration` is deprecated in favor of `LocalCategorizer`.
+
+---
+
 ### **[1.4.0] – 2026-12-06**
 
 #### ✨ What’s New
