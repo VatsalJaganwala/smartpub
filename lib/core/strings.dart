@@ -59,8 +59,8 @@ class Strings {
 
   // Warnings and Disclaimers
   static const String betaWarning = '⚠️  Beta: Use --restore if issues occur';
-  static const String flutterGemsCredit =
-      '📦 Categories powered by FlutterGems';
+  static const String localMlCredit =
+      '🧠 Categorized locally using project context & on-device ML';
 
   // Backup Messages
   static const String backupCreated = '💾 Backup created: pubspec.yaml.bak';

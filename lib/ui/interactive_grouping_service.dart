@@ -4,21 +4,33 @@
 library;
 
 import 'dart:io';
+
 import '../categorization/gems_integration.dart';
 import '../categorization/grouping_service.dart';
+import '../categorization/models/taxonomy.dart';
+import '../categorization/services/local_categorizer.dart';
 import '../core/models/dependency_info.dart';
 import '../core/strings.dart';
 
 /// Service for interactive package categorization
 class InteractiveGroupingService {
+  /// Creates an [InteractiveGroupingService].
   InteractiveGroupingService({
-    required this.gemsIntegration,
-  });
+    LocalCategorizer? categorizer,
+    @Deprecated('Pass categorizer: LocalCategorizer(...) instead')
+    GemsIntegration? gemsIntegration,
+    this.projectPath = '.',
+  }) : categorizer = categorizer ??
+            gemsIntegration?.localCategorizer ??
+            LocalCategorizer(projectPath: projectPath);
 
-  /// Gems integration service
-  final GemsIntegration gemsIntegration;
+  /// Offline client-side categorizer
+  final LocalCategorizer categorizer;
 
-  /// Prompt user for category overrides
+  /// Target project root directory
+  final String projectPath;
+
+  /// Prompt user for category overrides and persist local learning priors.
   Future<Map<String, String>> promptForOverrides(
     List<DependencyInfo> dependencies,
   ) async {
@@ -33,7 +45,7 @@ class InteractiveGroupingService {
       current++;
 
       final List<String> categories =
-          await gemsIntegration.getPackageCategories(dep.name);
+          await categorizer.getPackageCategories(dep.name);
 
       final String suggestedCategory =
           categories.isNotEmpty ? categories.first : 'Utilities';
@@ -42,25 +54,21 @@ class InteractiveGroupingService {
         '[$current/${dependencies.length}] ${dep.name} '
         '(suggested: $suggestedCategory)[Enter y to keep suggested]:',
       );
-      final String input = stdin.readLineSync() ?? '';
+      final String input = (stdin.readLineSync() ?? '').trim();
 
-      if (input.toLowerCase() == 'y') {
-        // 'y' pressed → keep suggested category
-        continue;
-      }
-      if (input.isEmpty) {
-        // Enter pressed → keep suggested category
+      if (input.isEmpty || input.toLowerCase() == 'y') {
         continue;
       }
 
       if (input != suggestedCategory) {
         overrides[dep.name] = input;
+        await categorizer.recordUserOverride(dep.name, input);
         print('  → Override: ${dep.name} → $input');
       }
     }
     if (overrides.isNotEmpty) {
       print('\n📝 Saving overrides to group-overrides.yaml...');
-      await saveGroupOverrides(overrides);
+      await saveGroupOverrides(overrides, projectPath: projectPath);
     }
 
     return overrides;
@@ -69,32 +77,7 @@ class InteractiveGroupingService {
   /// Show available categories for reference
   void showAvailableCategories() {
     print('\n📋 Available Categories:');
-    const categories = [
-      'State Management',
-      'Networking',
-      'HTTP Clients',
-      'Database',
-      'Storage',
-      'UI Components',
-      'Widgets',
-      'Navigation',
-      'Authentication',
-      'Firebase',
-      'Animation',
-      'Charts',
-      'Forms',
-      'Maps',
-      'Camera',
-      'Image Processing',
-      'Audio',
-      'Video',
-      'Testing',
-      'Development Tools',
-      'Utilities',
-      'Miscellaneous',
-    ];
-
-    for (final category in categories) {
+    for (final String category in CategoryTaxonomy.interactiveCategories) {
       print('  • $category');
     }
     print('');
@@ -102,10 +85,10 @@ class InteractiveGroupingService {
 
   /// Prompt yes/no question
   static bool promptYesNo(String question, {bool defaultValue = false}) {
-    final defaultText = defaultValue ? 'Y/n' : 'y/N';
+    final String defaultText = defaultValue ? 'Y/n' : 'y/N';
     stdout.write('$question [$defaultText]: ');
 
-    final input = stdin.readLineSync()?.trim().toLowerCase();
+    final String? input = stdin.readLineSync()?.trim().toLowerCase();
 
     if (input == null || input.isEmpty) {
       return defaultValue;

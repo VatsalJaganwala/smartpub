@@ -167,7 +167,7 @@ Press **`Y`** (or Enter) to accept and apply the recommendation, or **`N`** (or 
 
 ## Categorizing and Organizing (`group`)
 
-The `group` command organizes your dependencies in `pubspec.yaml` into commented categories (e.g. state management, API/networking, widgets) powered by FlutterGems.
+The `group` command organizes your dependencies in `pubspec.yaml` into commented categories (e.g. state management, networking, UI) 100% offline using on-device ML, local pub-cache metadata, and your project's import context.
 
 ### Previewing Grouping
 To preview how your dependencies will be categorized without modifying the file:
