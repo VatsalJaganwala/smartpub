@@ -150,6 +150,8 @@ class EmbeddedModelWeights {
     'flutter_image_compress': CategoryTaxonomy.mediaCamera,
     'mobile_scanner': CategoryTaxonomy.mediaCamera,
     'permission_handler': CategoryTaxonomy.mediaCamera,
+    'speech_to_text': CategoryTaxonomy.mediaCamera,
+    'health': CategoryTaxonomy.mediaCamera,
 
     // ML & AI
     'google_mlkit_text_recognition': CategoryTaxonomy.mlAi,
@@ -171,14 +173,19 @@ class EmbeddedModelWeights {
     'golden_toolkit': CategoryTaxonomy.testing,
     'patrol': CategoryTaxonomy.testing,
     'network_image_mock': CategoryTaxonomy.testing,
+    'coverage': CategoryTaxonomy.testing,
 
     // Development Tools
+    'analyzer': CategoryTaxonomy.developmentTools,
+    'analyzer_plugin': CategoryTaxonomy.developmentTools,
+    'dart_code_metrics_presets': CategoryTaxonomy.developmentTools,
     'build_runner': CategoryTaxonomy.developmentTools,
     'json_serializable': CategoryTaxonomy.developmentTools,
     'json_annotation': CategoryTaxonomy.developmentTools,
     'freezed': CategoryTaxonomy.developmentTools,
     'freezed_annotation': CategoryTaxonomy.developmentTools,
     'flutter_lints': CategoryTaxonomy.developmentTools,
+    'lints': CategoryTaxonomy.developmentTools,
     'very_good_analysis': CategoryTaxonomy.developmentTools,
     'custom_lint': CategoryTaxonomy.developmentTools,
     'riverpod_generator': CategoryTaxonomy.developmentTools,
@@ -188,6 +195,9 @@ class EmbeddedModelWeights {
     'checked_yaml': CategoryTaxonomy.developmentTools,
 
     // Utilities
+    'archive': CategoryTaxonomy.utilities,
+    'platform': CategoryTaxonomy.utilities,
+    'in_app_purchase': CategoryTaxonomy.utilities,
     'intl': CategoryTaxonomy.utilities,
     'uuid': CategoryTaxonomy.utilities,
     'crypto': CategoryTaxonomy.utilities,

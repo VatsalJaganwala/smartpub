@@ -379,5 +379,56 @@ void main() {
             'Expected >= 85% offline ML accuracy, got ${(accuracy * 100).toStringAsFixed(1)}% ($correct/${benchmark.length})',
       );
     });
+
+    test(
+        'avoids GitHub-observed misclassifications (seeds & README test noise)',
+        () {
+      const PackageContext cachedNetImg = PackageContext(
+        packageName: 'cached_network_image',
+        usedInLib: true,
+        pubCacheDescription:
+            'Flutter library to load and cache network images.',
+        pubCacheTopics: <String>['network', 'image', 'cache'],
+      );
+      expect(
+        classifier.classify(cachedNetImg).primaryCategory,
+        equals(CategoryTaxonomy.uiComponents),
+      );
+
+      const PackageContext launcherIcons = PackageContext(
+        packageName: 'flutter_launcher_icons',
+        isDevDependency: true,
+        pubCacheDescription:
+            'A command-line tool which simplifies updating launcher icons.',
+      );
+      expect(
+        classifier.classify(launcherIcons).primaryCategory,
+        equals(CategoryTaxonomy.developmentTools),
+      );
+
+      const PackageContext analyzerPkg = PackageContext(
+        packageName: 'analyzer',
+        usedInLib: true,
+        pubCacheDescription:
+            'Static analyzer for Dart source code and AST parsing.',
+      );
+      expect(
+        classifier.classify(analyzerPkg).primaryCategory,
+        equals(CategoryTaxonomy.developmentTools),
+      );
+
+      const PackageContext readmeTestNoise = PackageContext(
+        packageName: 'acme_speech_engine',
+        isDevDependency: false,
+        usedInLib: true,
+        pubCacheDescription: 'On-device speech recognition and audio capture.',
+        pubCacheReadmeLead:
+            '## Testing\nRun flutter test to test assertions and mock streams.',
+      );
+      expect(
+        classifier.classify(readmeTestNoise).primaryCategory,
+        isNot(equals(CategoryTaxonomy.testing)),
+      );
+    });
   });
 }

@@ -137,16 +137,16 @@ class LocalMlClassifier {
         _userPackageCounts[context.packageName];
     if (learnedPkg != null && learnedPkg.isNotEmpty) {
       for (final MapEntry<String, int> entry in learnedPkg.entries) {
-        scores[entry.key] = (scores[entry.key] ?? 0.0) + 8.0 * entry.value;
+        scores[entry.key] = (scores[entry.key] ?? 0.0) + 16.0 * entry.value;
       }
       reasons.add('learned-user-prior');
     }
 
-    // 2. Ecosystem seed prior (moderate-strong, still allows strong context override).
+    // 2. Ecosystem seed prior (strong prior; still overridable by user learning).
     final String? seedCategory =
         EmbeddedModelWeights.seedCategories[context.packageName];
     if (seedCategory != null && scores.containsKey(seedCategory)) {
-      scores[seedCategory] = scores[seedCategory]! + 4.8;
+      scores[seedCategory] = scores[seedCategory]! + 12.0;
       reasons.add('ecosystem-seed:$seedCategory');
     }
 
@@ -199,10 +199,15 @@ class LocalMlClassifier {
       scores[CategoryTaxonomy.testing] = scores[CategoryTaxonomy.testing]! +
           (context.usedInTestOnly ? 2.2 : 0.8);
       scores[CategoryTaxonomy.developmentTools] =
-          scores[CategoryTaxonomy.developmentTools]! + 1.0;
+          scores[CategoryTaxonomy.developmentTools]! + 1.2;
     } else if (context.usedInTestOnly && !context.usedInLib) {
       scores[CategoryTaxonomy.testing] =
           scores[CategoryTaxonomy.testing]! + 1.4;
+    } else if (seedCategory != CategoryTaxonomy.testing) {
+      // Regular dependencies used in lib/ rarely belong to Testing; dampen
+      // incidental 'test' mentions from README/description boilerplate.
+      scores[CategoryTaxonomy.testing] =
+          scores[CategoryTaxonomy.testing]! * 0.25;
     }
 
     if (context.hasExecutables && !context.usedInLib) {
@@ -280,7 +285,7 @@ class LocalMlClassifier {
       addTokens(context.pubCacheDescription, 1.4);
     }
     if (context.pubCacheReadmeLead.isNotEmpty) {
-      addTokens(context.pubCacheReadmeLead, 0.7);
+      addTokens(context.pubCacheReadmeLead, 0.45);
     }
 
     return weights;
