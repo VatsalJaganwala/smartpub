@@ -1,4 +1,4 @@
-/// Pure-Dart client-side ML classifier for dependency categorization.
+/// Pure-Dart client-side TF-IDF + Multinomial Naive Bayes classifier.
 library;
 
 import 'dart:convert';
@@ -13,14 +13,14 @@ import '../models/package_context.dart';
 import '../models/taxonomy.dart';
 import 'embedded_model_weights.dart';
 
-/// Offline Multinomial Naive Bayes + multi-signal feature classifier.
+/// Offline TF-IDF + Multinomial Naive Bayes dependency classifier.
 ///
-/// Combines:
-/// 1. Local user-learned priors persisted in `~/.smartpub/local_model_priors.json`
-/// 2. Curated ecosystem seed priors & transitive dependency signatures
-/// 3. Weighted Naive Bayes token scoring across package name, pub-cache
-///    `topics`/`description`/`README`, project folder context, co-imported
-///    neighbors, and declaration section (`dependencies` vs `dev_dependencies`)
+/// Uses zero hardcoded package-name lookup tables. Instead, it scores:
+/// 1. Category log-priors `P(c)`
+/// 2. Learned unigram, bigram, transitive `dep:`, and `dev+` interaction weights
+///    over package name, pub-cache `topics`/`description`/`README`, and
+///    project folder context
+/// 3. Local user-learned priors persisted in `~/.smartpub/local_model_priors.json`
 class LocalMlClassifier {
   /// Creates a [LocalMlClassifier].
   LocalMlClassifier({String? priorsFilePath})
@@ -100,7 +100,7 @@ class LocalMlClassifier {
     pkgCounts[category] = (pkgCounts[category] ?? 0) + 1;
 
     if (context != null) {
-      for (final String token in _extractWeightedTokens(context).keys) {
+      for (final String token in _extractWeightedFeatures(context).keys) {
         final Map<String, int> tokCounts =
             _userTokenCounts.putIfAbsent(token, () => <String, int>{});
         tokCounts[category] = (tokCounts[category] ?? 0) + 1;
@@ -128,7 +128,8 @@ class LocalMlClassifier {
   /// Classifies [context] and returns ranked probabilities + KPIs.
   ClassificationPrediction classify(PackageContext context) {
     final Map<String, double> scores = <String, double>{
-      for (final String cat in CategoryTaxonomy.fineCategories) cat: 0.0,
+      for (final String cat in CategoryTaxonomy.fineCategories)
+        cat: EmbeddedModelWeights.categoryLogPriors[cat] ?? -3.0,
     };
     final List<String> reasons = <String>[];
 
@@ -137,45 +138,28 @@ class LocalMlClassifier {
         _userPackageCounts[context.packageName];
     if (learnedPkg != null && learnedPkg.isNotEmpty) {
       for (final MapEntry<String, int> entry in learnedPkg.entries) {
-        scores[entry.key] = (scores[entry.key] ?? 0.0) + 16.0 * entry.value;
+        scores[entry.key] = (scores[entry.key] ?? 0.0) + 18.0 * entry.value;
       }
       reasons.add('learned-user-prior');
     }
 
-    // 2. Ecosystem seed prior (strong prior; still overridable by user learning).
-    final String? seedCategory =
-        EmbeddedModelWeights.seedCategories[context.packageName];
-    if (seedCategory != null && scores.containsKey(seedCategory)) {
-      scores[seedCategory] = scores[seedCategory]! + 12.0;
-      reasons.add('ecosystem-seed:$seedCategory');
-    }
+    // 2. TF-IDF + Naive Bayes feature scoring (unigrams, bigrams, dep:, dev+).
+    final Map<String, double> features = _extractWeightedFeatures(context);
+    double totalFeatureSignal = 0.0;
 
-    // 3. Transitive dependency signals from local pub-cache pubspec.yaml.
-    for (final String dep in context.pubCacheDependencies) {
-      final Map<String, double>? sig =
-          EmbeddedModelWeights.transitiveSignals[dep];
-      if (sig == null) continue;
-      for (final MapEntry<String, double> e in sig.entries) {
-        if (scores.containsKey(e.key)) {
-          scores[e.key] = scores[e.key]! + e.value;
-          reasons.add('transitive-dep:$dep');
-        }
-      }
-    }
-
-    // 4. Weighted multi-signal token Naive Bayes / linear log-likelihoods.
-    final Map<String, double> tokens = _extractWeightedTokens(context);
-    for (final MapEntry<String, double> tok in tokens.entries) {
+    for (final MapEntry<String, double> feat in features.entries) {
       for (final String category in CategoryTaxonomy.fineCategories) {
         final double? weight =
-            EmbeddedModelWeights.categoryTokenWeights[category]?[tok.key];
+            EmbeddedModelWeights.categoryFeatureWeights[category]?[feat.key];
         if (weight != null) {
-          scores[category] = scores[category]! + weight * tok.value;
+          final double contribution = weight * feat.value;
+          scores[category] = scores[category]! + contribution;
+          totalFeatureSignal += contribution;
         }
       }
 
-      // Add user-learned token counts.
-      final Map<String, int>? learnedTok = _userTokenCounts[tok.key];
+      // Add user-learned feature counts.
+      final Map<String, int>? learnedTok = _userTokenCounts[feat.key];
       if (learnedTok != null) {
         for (final MapEntry<String, int> e in learnedTok.entries) {
           if (scores.containsKey(e.key)) {
@@ -185,36 +169,32 @@ class LocalMlClassifier {
       }
     }
 
-    // 5. Co-imported package neighborhood context (light tie-breaker only).
+    // 3. Co-imported package neighborhood context (light ML tie-breaker).
     for (final String neighbor in context.coImportedPackages) {
-      final String? neighborCategory =
-          EmbeddedModelWeights.seedCategories[neighbor];
-      if (neighborCategory != null && scores.containsKey(neighborCategory)) {
-        scores[neighborCategory] = scores[neighborCategory]! + 0.4;
+      final String? neighborCat = _inferNeighborCategory(neighbor);
+      if (neighborCat != null && scores.containsKey(neighborCat)) {
+        scores[neighborCat] = scores[neighborCat]! + 0.45;
+        totalFeatureSignal += 0.45;
       }
     }
 
-    // 6. Section & usage-footprint priors.
+    // 4. Section & usage-footprint priors.
     final bool hasTestingDep = context.pubCacheDependencies.any(
       (String d) => d == 'flutter_test' || d == 'test_api',
     );
     if (context.isDevDependency) {
       scores[CategoryTaxonomy.testing] = scores[CategoryTaxonomy.testing]! +
           (context.usedInTestOnly ? 2.2 : 0.8);
-      final bool looksLikeDevTool = context.packageName.contains('launcher') ||
-          context.packageName.contains('generator') ||
-          context.packageName.contains('ume') ||
-          context.packageName.contains('lint');
       scores[CategoryTaxonomy.developmentTools] =
-          scores[CategoryTaxonomy.developmentTools]! +
-              (looksLikeDevTool ? 3.2 : 1.2);
+          scores[CategoryTaxonomy.developmentTools]! + 1.2;
     } else if (context.usedInTestOnly && !context.usedInLib) {
       scores[CategoryTaxonomy.testing] =
           scores[CategoryTaxonomy.testing]! + 1.4;
-    } else if (seedCategory != CategoryTaxonomy.testing && !hasTestingDep) {
+    } else if (!hasTestingDep &&
+        !_hasExplicitTestingName(context.packageName)) {
       // Runtime `dependencies` used in lib/ must not be classified as Testing
       // due to incidental test imports or README testing sections.
-      scores[CategoryTaxonomy.testing] = 0.0;
+      scores[CategoryTaxonomy.testing] = -10.0;
     }
 
     if (context.hasExecutables && !context.usedInLib) {
@@ -246,9 +226,9 @@ class LocalMlClassifier {
     final double margin = topProb - secondProb;
 
     // KPI confidence gate: avoid overconfident false-specific guesses when
-    // no meaningful signals matched (all scores near 0).
+    // no meaningful features matched.
     String finalCategory = topCat;
-    if (maxScore < 1.2 || topProb < 0.20) {
+    if ((totalFeatureSignal < 1.0 && learnedPkg == null) || topProb < 0.18) {
       finalCategory = context.importingFileCount >= 2 && context.usedInLib
           ? CategoryTaxonomy.utilities
           : CategoryTaxonomy.miscellaneous;
@@ -265,26 +245,70 @@ class LocalMlClassifier {
     );
   }
 
-  /// Extracts normalized tokens weighted by source signal reliability.
-  Map<String, double> _extractWeightedTokens(PackageContext context) {
+  /// Infers a co-imported neighbor's likely category from its name tokens.
+  String? _inferNeighborCategory(String packageName) {
+    final List<String> tokens = _tokenize(packageName).toList();
+    if (tokens.isEmpty) return null;
+
+    String? bestCat;
+    double bestScore = 1.5; // Require clear signal before propagating.
+    for (final String cat in CategoryTaxonomy.fineCategories) {
+      double s = 0.0;
+      final Map<String, double>? catW =
+          EmbeddedModelWeights.categoryFeatureWeights[cat];
+      if (catW == null) continue;
+      for (final String t in tokens) {
+        s += catW[t] ?? 0.0;
+      }
+      if (s > bestScore) {
+        bestScore = s;
+        bestCat = cat;
+      }
+    }
+    return bestCat;
+  }
+
+  bool _hasExplicitTestingName(String name) {
+    final List<String> parts = _tokenize(name).toList();
+    return parts.any(
+      (String t) =>
+          t == 'test' ||
+          t == 'testing' ||
+          t == 'mock' ||
+          t == 'mockito' ||
+          t == 'mocktail' ||
+          t == 'patrol' ||
+          t == 'coverage',
+    );
+  }
+
+  /// Extracts weighted unigram, bigram, `dep:`, and `dev+` features.
+  Map<String, double> _extractWeightedFeatures(PackageContext context) {
     final Map<String, double> weights = <String, double>{};
 
-    void addTokens(String text, double sourceWeight) {
-      for (final String token in _tokenize(text)) {
-        final double prev = weights[token] ?? 0.0;
-        if (sourceWeight > prev) {
-          weights[token] = sourceWeight;
-        } else {
-          // Diminishing additive boost when corroborated across multiple signals.
-          weights[token] = prev + sourceWeight * 0.25;
+    void addText(String text, double sourceWeight,
+        {bool allowDevPair = false}) {
+      final List<String> tokens = _tokenize(text).toList();
+      for (int i = 0; i < tokens.length; i++) {
+        final String tok = tokens[i];
+        _accumulate(weights, tok, sourceWeight);
+
+        if (allowDevPair && context.isDevDependency) {
+          _accumulate(weights, 'dev+$tok', sourceWeight);
+        }
+
+        if (i + 1 < tokens.length) {
+          final String bigram = '${tok}_${tokens[i + 1]}';
+          _accumulate(weights, bigram, sourceWeight * 1.25);
         }
       }
     }
 
-    addTokens(context.packageName, 2.6);
+    addText(context.packageName, 2.4, allowDevPair: true);
     for (final String topic in context.pubCacheTopics) {
-      addTokens(topic, 2.4);
+      addText(topic, 2.0, allowDevPair: true);
     }
+
     const Set<String> genericUiFolders = <String>{
       'widgets',
       'screens',
@@ -294,22 +318,62 @@ class LocalMlClassifier {
     };
     for (final String dirTok in context.directoryTokens) {
       if (!genericUiFolders.contains(dirTok)) {
-        addTokens(dirTok, 0.8);
+        addText(dirTok, 0.7);
       }
     }
+
     if (context.pubCacheDescription.isNotEmpty) {
-      addTokens(context.pubCacheDescription, 1.4);
+      addText(context.pubCacheDescription, 1.3, allowDevPair: true);
     }
     if (context.pubCacheReadmeLead.isNotEmpty) {
-      addTokens(context.pubCacheReadmeLead, 0.45);
+      addText(context.pubCacheReadmeLead, 0.4);
+    }
+
+    for (final String dep in context.pubCacheDependencies) {
+      _accumulate(weights, 'dep:${dep.toLowerCase()}', 2.2);
     }
 
     return weights;
   }
 
+  void _accumulate(Map<String, double> weights, String key, double weight) {
+    final double prev = weights[key] ?? 0.0;
+    if (weight > prev) {
+      weights[key] = weight;
+    } else {
+      weights[key] = prev + weight * 0.2;
+    }
+  }
+
+  static const Set<String> _stopWords = <String>{
+    'for',
+    'with',
+    'and',
+    'the',
+    'from',
+    'that',
+    'this',
+    'into',
+    'your',
+    'dart',
+    'flutter',
+    'package',
+    'packages',
+    'library',
+    'plugin',
+    'app',
+    'application',
+    'core',
+    'helper',
+    'helpers',
+    'bridge',
+    'service',
+    'services',
+  };
+
   Iterable<String> _tokenize(String raw) sync* {
     for (final String part in raw.toLowerCase().split(RegExp(r'[^a-z0-9]+'))) {
-      if (part.length >= 2) {
+      if (part.length >= 2 && !_stopWords.contains(part)) {
         yield part;
       }
     }
