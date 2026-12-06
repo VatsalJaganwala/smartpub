@@ -176,7 +176,6 @@ class DependencyAnalyzer {
   /// Scan all Dart files for package imports
   Future<Map<String, PackageUsage>> _scanDartFiles() async {
     final Map<String, PackageUsage> usageMap = <String, PackageUsage>{};
-    final RegExp importRegex = RegExp(AnalysisConfig.importPattern);
 
     // Compile exclude globs
     final List<Glob> excludeGlobs =
@@ -201,11 +200,10 @@ class DependencyAnalyzer {
           }
 
           final String content = await entity.readAsString();
-          final Iterable<RegExpMatch> matches = importRegex.allMatches(content);
 
-          for (final RegExpMatch match in matches) {
-            final String? packageName = match.group(1);
-            if (packageName == null) continue;
+          for (final ({String packageName, int offset}) hit
+              in AnalysisConfig.extractPackageDirectives(content)) {
+            final String packageName = hit.packageName;
 
             final PackageUsage usage = usageMap.putIfAbsent(
               packageName,

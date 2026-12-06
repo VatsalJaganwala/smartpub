@@ -58,6 +58,9 @@ smartpub files            # Preview dead Dart files in lib/
 smartpub files --delete   # Safely remove dead Dart files
 smartpub assets           # Preview unused or missing assets
 smartpub assets --delete  # Safely remove unused assets
+smartpub why crypto       # Trace why a transitive dependency is installed
+smartpub transitives      # Find undeclared transitive imports in code
+smartpub deadcode         # Find unused declarations and dead code
 ```
 
 For help and a list of all available CLI options:

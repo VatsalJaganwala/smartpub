@@ -10,6 +10,8 @@ class SmartpubChecksConfig {
     this.promotions = true,
     this.unusedFiles = true,
     this.unusedAssets = true,
+    this.transitives = true,
+    this.deadCode = true,
   });
 
   /// Check for unused dependencies
@@ -27,6 +29,12 @@ class SmartpubChecksConfig {
   /// Check for unreferenced assets and missing asset declarations
   final bool unusedAssets;
 
+  /// Check for undeclared transitive dependencies directly imported in code
+  final bool transitives;
+
+  /// Check for unused declarations and dead elements
+  final bool deadCode;
+
   /// Parse from json Map
   factory SmartpubChecksConfig.fromJson(Map<dynamic, dynamic> json) {
     return SmartpubChecksConfig(
@@ -38,6 +46,8 @@ class SmartpubChecksConfig {
       unusedAssets: json['unused_assets'] as bool? ??
           json['unusedAssets'] as bool? ??
           true,
+      transitives: json['transitives'] as bool? ?? true,
+      deadCode: json['dead_code'] as bool? ?? json['deadCode'] as bool? ?? true,
     );
   }
 }

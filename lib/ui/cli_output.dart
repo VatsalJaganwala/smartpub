@@ -8,7 +8,9 @@ import 'package:ansicolor/ansicolor.dart';
 import '../core/analyzer.dart';
 import '../core/config.dart';
 import '../core/models/asset_info.dart';
+import '../core/models/dead_code_info.dart';
 import '../core/models/dependency_info.dart';
+import '../core/models/transitive_info.dart';
 import '../core/models/unused_file_info.dart';
 
 /// CLI output formatter class
@@ -386,6 +388,187 @@ class CLIOutput {
     if (!result.hasViolations) {
       _printSuccess(
           'All assets are properly declared in pubspec.yaml and referenced in code!');
+    }
+  }
+
+  /// Print explanation for why a specific package exists in the project
+  void printTransitiveExplanation(TransitiveUsageInfo info) {
+    _printSectionHeader('Dependency Origin: ${info.packageName}');
+
+    final String verStr = info.version.isNotEmpty ? ' ${info.version}' : '';
+    if (info.isDirectMain) {
+      _printSuccess(
+          '${info.packageName}$verStr is a direct dependency declared under dependencies in pubspec.yaml.');
+    } else if (info.isDirectDev) {
+      _printSuccess(
+          '${info.packageName}$verStr is a direct dev_dependency declared under dev_dependencies in pubspec.yaml.');
+    } else {
+      print(
+          '${info.packageName}$verStr is a transitive (indirect) dependency:');
+      print('');
+
+      if (info.chains.isEmpty) {
+        print('  (No dependency path from root found in lockfile)');
+      } else {
+        for (int c = 0; c < info.chains.length; c++) {
+          final List<DependencyNode> chain = info.chains[c];
+          if (info.chains.length > 1) {
+            print('  Path ${c + 1}:');
+          }
+          for (int i = 0; i < chain.length; i++) {
+            final DependencyNode node = chain[i];
+            final String indent = '  ' * (i + 1);
+            final String prefix = i == 0 ? '' : '└── ';
+            final String nodeStr = node.version.isNotEmpty
+                ? '${node.name} (${node.version})'
+                : node.name;
+            final String role =
+                i == 0 ? ' (root)' : (i == 1 ? ' (direct dependency)' : '');
+
+            if (!ansiColorDisabled) {
+              if (i == 0) {
+                final AnsiPen cyan = AnsiPen()..cyan();
+                print('$indent$prefix${cyan(nodeStr)}$role');
+              } else if (i == chain.length - 1) {
+                final AnsiPen yellow = AnsiPen()..yellow(bold: true);
+                print('$indent$prefix${yellow(nodeStr)}');
+              } else {
+                print('$indent$prefix$nodeStr$role');
+              }
+            } else {
+              print('$indent$prefix$nodeStr$role');
+            }
+          }
+          if (c < info.chains.length - 1) {
+            print('');
+          }
+        }
+      }
+    }
+
+    print('');
+    if (info.isUndeclaredDirectUsage) {
+      if (!ansiColorDisabled) {
+        final AnsiPen red = AnsiPen()..red(bold: true);
+        final AnsiPen yellow = AnsiPen()..yellow();
+        print(red('🚨 Undeclared Direct Usage Detected:'));
+        for (final ImportLocation imp in info.codeImports) {
+          print(
+              '  ${yellow(imp.filePath)}:${imp.lineNumber} directly imports \'package:${info.packageName}/...\'');
+        }
+        print(
+            '  Fix: Add \'${info.packageName}\' to your pubspec.yaml dependencies (`dart pub add ${info.packageName}`)');
+      } else {
+        print('ERROR: Undeclared Direct Usage Detected:');
+        for (final ImportLocation imp in info.codeImports) {
+          print(
+              '  ${imp.filePath}:${imp.lineNumber} directly imports \'package:${info.packageName}/...\'');
+        }
+        print(
+            '  Fix: Add \'${info.packageName}\' to your pubspec.yaml dependencies (`dart pub add ${info.packageName}`)');
+      }
+    } else if (info.codeImports.isNotEmpty) {
+      print(
+          'Direct code references found: ${info.codeImports.length} place(s)');
+    }
+  }
+
+  /// Print overview of transitive dependency hygiene (undeclared direct usages)
+  void printTransitiveAnalysis(TransitiveAnalysisResult result) {
+    _printSectionHeader('Transitive Dependencies Scan');
+
+    if (result.undeclaredTransitives.isEmpty) {
+      _printSuccess(
+          'No undeclared transitive dependencies found! All imported packages are declared in pubspec.yaml.');
+      return;
+    }
+
+    if (!ansiColorDisabled) {
+      final AnsiPen red = AnsiPen()..red(bold: true);
+      print(red(
+          '🚨 Found ${result.undeclaredTransitives.length} undeclared transitive dependenc(ies) imported in code:'));
+    } else {
+      print(
+          'ERROR: Found ${result.undeclaredTransitives.length} undeclared transitive dependenc(ies) imported in code:');
+    }
+    print(
+        '   (These are used directly in code but missing from pubspec.yaml. Upstream updates may break your build!)');
+    print('');
+
+    for (final TransitiveUsageInfo trans in result.undeclaredTransitives) {
+      final String verStr =
+          trans.version.isNotEmpty ? ' (${trans.version})' : '';
+      if (!ansiColorDisabled) {
+        final AnsiPen yellow = AnsiPen()..yellow(bold: true);
+        print('  ${yellow(trans.packageName)}$verStr:');
+      } else {
+        print('  ${trans.packageName}$verStr:');
+      }
+      for (final ImportLocation imp in trans.codeImports) {
+        print('    used in ${imp.filePath}:${imp.lineNumber}');
+      }
+      if (trans.chains.isNotEmpty) {
+        final List<DependencyNode> chain = trans.chains.first;
+        final String pathStr =
+            chain.map((DependencyNode n) => n.name).join(' ➔ ');
+        print('    chain: $pathStr');
+      }
+      print('');
+    }
+
+    _printWarning(
+        'Fix by adding them to pubspec.yaml, or replacing them with your declared direct dependencies.');
+  }
+
+  /// Print dead code and unused declarations analysis
+  void printDeadCodeAnalysis(DeadCodeResult result) {
+    _printSectionHeader('Dead Code & Unused Declarations');
+
+    if (!result.hasDeadCode) {
+      _printSuccess(
+          '✨ No dead code or unused declarations found! Clean codebase.');
+      return;
+    }
+
+    if (!ansiColorDisabled) {
+      final AnsiPen yellow = AnsiPen()..yellow(bold: true);
+      print(yellow(
+          '⚠️  Found ${result.totalCount} dead code / unused declaration(s) across ${result.affectedFilesCount} file(s):'));
+    } else {
+      print(
+          'WARNING: Found ${result.totalCount} dead code / unused declaration(s) across ${result.affectedFilesCount} file(s):');
+    }
+    print('');
+
+    final Map<String, List<DeadCodeItem>> grouped = result.groupedByFile;
+    for (final MapEntry<String, List<DeadCodeItem>> entry in grouped.entries) {
+      final String filePath = entry.key;
+      final List<DeadCodeItem> items = entry.value;
+
+      if (!ansiColorDisabled) {
+        final AnsiPen cyan = AnsiPen()..cyan(bold: true);
+        print(cyan('  $filePath'));
+      } else {
+        print('  $filePath');
+      }
+
+      for (final DeadCodeItem item in items) {
+        final String location = 'L${item.line}:${item.column}';
+        final String tag = '[${item.code}]';
+        final String ident =
+            item.identifierName != null ? ' `${item.identifierName}`' : '';
+        print('    • $location $tag$ident: ${item.message}');
+        if (item.correction != null) {
+          print('      💡 ${item.correction}');
+        }
+      }
+      print('');
+    }
+
+    final Map<DeadCodeCategory, int> counts = result.countsByCategory;
+    print('Breakdown:');
+    for (final MapEntry<DeadCodeCategory, int> entry in counts.entries) {
+      print('  • ${entry.key.displayName}: ${entry.value}');
     }
   }
 }
