@@ -81,6 +81,50 @@ class AnalysisConfig {
   static const String importPattern =
       r'(?:import|export)\s+[\x27\x22]package:([^/\x27\x22]+)';
 
+  /// Matches an import/export directive header including any multi-line
+  /// conditional `if (...) 'uri'` clauses.
+  static final RegExp directivePattern = RegExp(
+    r'''(?:import|export)\s+['"]([^'"]+)['"]((?:\s+if\s*\([^)]+\)\s*['"][^'"]+['"])*)''',
+    multiLine: true,
+  );
+
+  /// Extracts package names from conditional `if (...) 'package:pkg/...'` clauses.
+  static final RegExp conditionalPackagePattern = RegExp(
+    r'''if\s*\([^)]+\)\s*['"]package:([^/'"]+)''',
+    multiLine: true,
+  );
+
+  /// Extracts all imported/exported package names (including conditional
+  /// `if (dart.library.*) 'package:...'` stubs) from [content].
+  static Iterable<({String packageName, int offset})> extractPackageDirectives(
+    String content,
+  ) sync* {
+    for (final RegExpMatch match in directivePattern.allMatches(content)) {
+      final String? primaryUri = match.group(1);
+      if (primaryUri != null && primaryUri.startsWith('package:')) {
+        final String rest = primaryUri.substring('package:'.length);
+        final int slashIdx = rest.indexOf('/');
+        final String pkg = slashIdx == -1 ? rest : rest.substring(0, slashIdx);
+        if (pkg.isNotEmpty) {
+          yield (packageName: pkg, offset: match.start);
+        }
+      }
+
+      final String? conditionals = match.group(2);
+      if (conditionals != null && conditionals.isNotEmpty) {
+        final int baseOffset =
+            match.start + (match.group(0)!.length - conditionals.length);
+        for (final RegExpMatch condMatch
+            in conditionalPackagePattern.allMatches(conditionals)) {
+          final String? pkg = condMatch.group(1);
+          if (pkg != null && pkg.isNotEmpty) {
+            yield (packageName: pkg, offset: baseOffset + condMatch.start);
+          }
+        }
+      }
+    }
+  }
+
   /// Pubspec sections to analyze
   static const String dependenciesSection = 'dependencies';
   static const String devDependenciesSection = 'dev_dependencies';

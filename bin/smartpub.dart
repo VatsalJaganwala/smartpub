@@ -15,11 +15,15 @@ import 'package:smartpub/categorization/grouping_service.dart';
 import 'package:smartpub/core/analyzer.dart';
 import 'package:smartpub/core/asset_analyzer.dart';
 import 'package:smartpub/core/config.dart';
+import 'package:smartpub/core/dead_code_analyzer.dart';
 import 'package:smartpub/core/models/asset_info.dart';
+import 'package:smartpub/core/models/dead_code_info.dart';
 import 'package:smartpub/core/models/dependency_info.dart';
 import 'package:smartpub/core/models/smartpub_config.dart';
+import 'package:smartpub/core/models/transitive_info.dart';
 import 'package:smartpub/core/models/unused_file_info.dart';
 import 'package:smartpub/core/strings.dart';
+import 'package:smartpub/core/transitive_analyzer.dart';
 import 'package:smartpub/core/unused_files_analyzer.dart';
 import 'package:smartpub/core/workspace.dart';
 import 'package:smartpub/services/apply_service.dart';
@@ -121,6 +125,12 @@ class SmartPubCLI {
               command = 'assets';
               deleteFiles = true;
               break;
+            case 'transitives':
+              command = 'transitives';
+              break;
+            case 'deadcode':
+              command = 'deadcode';
+              break;
             case 'restore':
               command = 'restore';
               break;
@@ -174,8 +184,23 @@ class SmartPubCLI {
           ? false
           : config.failOnViolations;
 
+      if (args['declarations'] == true && command == 'check') {
+        command = 'deadcode';
+      }
+
       // Validate command + option combinations
-      _validateUsage(command, apply, interactive);
+      _validateUsage(command, apply, interactive, deleteFiles: deleteFiles);
+
+      String? targetPackage;
+      if (command == 'why') {
+        if (args.rest.length > 1) {
+          targetPackage = args.rest[1].trim();
+        } else {
+          _output.printError(
+              '❌ Please specify a package to query: smartpub why <package_name>');
+          exit(ExitCodes.invalidArguments);
+        }
+      }
 
       // Route to appropriate handler
       await _handleCommand(
@@ -187,6 +212,7 @@ class SmartPubCLI {
         configPath: configPath,
         failOnViolations: failOnViolations,
         deleteFiles: deleteFiles,
+        targetPackage: targetPackage,
       );
     } on Exception catch (e) {
       _output.printError('Error: $e');
@@ -205,14 +231,18 @@ class SmartPubCLI {
       ..addFlag('interactive',
           help: 'Review and confirm changes interactively', negatable: false)
       ..addFlag('delete',
-          help: 'Safely delete unused files found by files / assets',
-          negatable: false)
+          help: 'Safely delete unused files from disk', negatable: false)
       ..addFlag('no-color', help: 'Disable colored output', negatable: false)
       ..addFlag(
         'no-fail-on-violations',
         help:
             'Exit 0 even when violations are found (warn-only mode for CI migration).\n'
             'By default smartpub exits 1 when violations are detected.',
+        negatable: false,
+      )
+      ..addFlag(
+        'declarations',
+        help: 'Check for unused declarations and dead elements',
         negatable: false,
       )
       ..addOption(
@@ -227,7 +257,8 @@ class SmartPubCLI {
   }
 
   /// Validate command and option combinations
-  void _validateUsage(String command, bool apply, bool interactive) {
+  void _validateUsage(String command, bool apply, bool interactive,
+      {bool deleteFiles = false}) {
     // --apply and --interactive cannot be used together
     if (apply && interactive) {
       _output.printError('❌ Cannot use --apply and --interactive together');
@@ -278,6 +309,34 @@ class SmartPubCLI {
       }
     }
 
+    // why does not support --apply, --interactive, or --delete
+    if (command == 'why') {
+      if (apply || interactive || deleteFiles) {
+        _output.printError('❌ why does not accept mutation flags');
+        print('   Use: smartpub why <package_name>');
+        exit(ExitCodes.invalidArguments);
+      }
+    }
+
+    // transitives does not support --apply or --interactive
+    if (command == 'transitives') {
+      if (apply || interactive) {
+        _output.printError(
+            '❌ --apply or --interactive cannot be used with transitives');
+        print('   Use: smartpub transitives');
+        exit(ExitCodes.invalidArguments);
+      }
+    }
+
+    if (command == 'deadcode') {
+      if (apply || interactive || deleteFiles) {
+        _output.printError(
+            '❌ --apply, --interactive, or --delete cannot be used with deadcode');
+        print('   Use: smartpub deadcode');
+        exit(ExitCodes.invalidArguments);
+      }
+    }
+
     // Validate command exists
     if (![
       'check',
@@ -287,11 +346,14 @@ class SmartPubCLI {
       'update',
       'init',
       'files',
-      'assets'
+      'assets',
+      'why',
+      'transitives',
+      'deadcode'
     ].contains(command)) {
       _output.printError('❌ Unknown command: $command');
       print(
-          '   Valid commands: check, clean, group, init, restore, update, files, assets');
+          '   Valid commands: check, clean, group, init, restore, update, files, assets, why, transitives, deadcode');
       exit(ExitCodes.invalidArguments);
     }
   }
@@ -346,6 +408,20 @@ class SmartPubCLI {
             'Detect unreferenced assets and missing pubspec declarations',
       ),
       MenuItem(
+        id: 'transitives',
+        icon: '🌳',
+        label: 'Transitive Dependencies',
+        description:
+            'Check for undeclared transitive dependencies imported in code',
+      ),
+      MenuItem(
+        id: 'deadcode',
+        icon: '💀',
+        label: 'Dead Code & Declarations',
+        description:
+            'Detect unused functions, dead variables & unreachable code',
+      ),
+      MenuItem(
         id: 'restore',
         icon: '⏪',
         label: 'Restore Backup',
@@ -388,6 +464,7 @@ class SmartPubCLI {
     String? configPath,
     bool failOnViolations = true,
     bool deleteFiles = false,
+    String? targetPackage,
   }) async {
     print(Strings.appTitle);
     print('');
@@ -584,6 +661,86 @@ class SmartPubCLI {
               '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
           exit(ExitCodes.success);
         }
+      } else if (command == 'why') {
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final TransitiveAnalyzer analyzer =
+              TransitiveAnalyzer(projectPath: pkg, config: pkgConfig);
+          final TransitiveAnalysisResult result =
+              await analyzer.analyze(targetPackage: targetPackage);
+          final TransitiveUsageInfo? info = result.allPackages[targetPackage];
+          if (info == null) {
+            _output.printInfo(
+                'Package \'$targetPackage\' is not in the dependency graph of $pkgName.');
+          } else {
+            _output.printTransitiveExplanation(info);
+          }
+        }
+        exit(ExitCodes.success);
+      } else if (command == 'transitives') {
+        bool hasAnyViolations = false;
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final TransitiveAnalyzer analyzer =
+              TransitiveAnalyzer(projectPath: pkg, config: pkgConfig);
+          final TransitiveAnalysisResult result = await analyzer.analyze();
+          _output.printTransitiveAnalysis(result);
+
+          if (result.hasViolations) {
+            hasAnyViolations = true;
+          }
+        }
+
+        print('');
+        if (!hasAnyViolations) {
+          exit(ExitCodes.success);
+        }
+
+        if (failOnViolations) {
+          exit(ExitCodes.violationsFound);
+        } else {
+          _output.printInfo(
+              '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+          exit(ExitCodes.success);
+        }
+      } else if (command == 'deadcode') {
+        bool hasAnyViolations = false;
+        for (final String pkg in packages) {
+          final SmartpubConfig pkgConfig =
+              SmartpubConfig.load(pkg, configPath: configPath);
+          final String pkgName = PubWorkspace.getPackageName(pkg);
+          _output.printPackageHeader(pkgName, packagePath: pkg);
+
+          final DeadCodeAnalyzer analyzer =
+              DeadCodeAnalyzer(projectPath: pkg, config: pkgConfig);
+          final DeadCodeResult result = await analyzer.analyze();
+          _output.printDeadCodeAnalysis(result);
+
+          if (result.hasDeadCode) {
+            hasAnyViolations = true;
+          }
+        }
+
+        print('');
+        if (!hasAnyViolations) {
+          exit(ExitCodes.success);
+        }
+
+        if (failOnViolations) {
+          exit(ExitCodes.violationsFound);
+        } else {
+          _output.printInfo(
+              '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+          exit(ExitCodes.success);
+        }
       }
     }
 
@@ -609,6 +766,34 @@ class SmartPubCLI {
         pkg,
         config,
         deleteFiles: deleteFiles,
+        failOnViolations: failOnViolations,
+      );
+      return;
+    }
+
+    if (command == 'why') {
+      await _handleWhy(
+        pkg,
+        targetPackage!,
+        config,
+        failOnViolations: failOnViolations,
+      );
+      return;
+    }
+
+    if (command == 'transitives') {
+      await _handleTransitives(
+        pkg,
+        config,
+        failOnViolations: failOnViolations,
+      );
+      return;
+    }
+
+    if (command == 'deadcode') {
+      await _handleDeadCode(
+        pkg,
+        config,
         failOnViolations: failOnViolations,
       );
       return;
@@ -713,6 +898,11 @@ class SmartPubCLI {
         _output.printInfo(
             '📦 Scanning assets and pubspec declarations (no changes will be made)');
       }
+    } else if (command == 'why') {
+      _output.printInfo('🔍 Tracing dependency origin and resolution chain');
+    } else if (command == 'transitives') {
+      _output.printInfo(
+          '🌳 Scanning for undeclared transitive dependencies in source code');
     }
     print('');
   }
@@ -786,6 +976,88 @@ class SmartPubCLI {
 
     print('');
     _output.printInfo('💡 To delete unused assets: smartpub assets --delete');
+
+    if (failOnViolations) {
+      exit(ExitCodes.violationsFound);
+    } else {
+      _output.printInfo(
+          '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+      exit(ExitCodes.success);
+    }
+  }
+
+  /// Handle 'why' command - explain why a package exists and show dependencies.
+  Future<void> _handleWhy(
+    String projectPath,
+    String targetPackage,
+    SmartpubConfig config, {
+    bool failOnViolations = true,
+  }) async {
+    final TransitiveAnalyzer analyzer =
+        TransitiveAnalyzer(projectPath: projectPath, config: config);
+    final TransitiveAnalysisResult result =
+        await analyzer.analyze(targetPackage: targetPackage);
+
+    final TransitiveUsageInfo? info = result.allPackages[targetPackage];
+    if (info == null) {
+      _output.printInfo(
+          'Package \'$targetPackage\' is not in the dependency graph of this project.');
+      exit(ExitCodes.success);
+    }
+
+    _output.printTransitiveExplanation(info);
+
+    if (info.isUndeclaredDirectUsage) {
+      if (failOnViolations) {
+        exit(ExitCodes.violationsFound);
+      } else {
+        _output.printInfo(
+            '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+        exit(ExitCodes.success);
+      }
+    }
+
+    exit(ExitCodes.success);
+  }
+
+  /// Handle 'transitives' command - check for undeclared transitive dependencies.
+  Future<void> _handleTransitives(
+    String projectPath,
+    SmartpubConfig config, {
+    bool failOnViolations = true,
+  }) async {
+    final TransitiveAnalyzer analyzer =
+        TransitiveAnalyzer(projectPath: projectPath, config: config);
+    final TransitiveAnalysisResult result = await analyzer.analyze();
+    _output.printTransitiveAnalysis(result);
+
+    if (!result.hasViolations) {
+      exit(ExitCodes.success);
+    }
+
+    if (failOnViolations) {
+      exit(ExitCodes.violationsFound);
+    } else {
+      _output.printInfo(
+          '⚠️  Violations found but --no-fail-on-violations is set. Exiting 0.');
+      exit(ExitCodes.success);
+    }
+  }
+
+  /// Handle 'deadcode' command - detect unused declarations and unreachable code.
+  Future<void> _handleDeadCode(
+    String projectPath,
+    SmartpubConfig config, {
+    bool failOnViolations = true,
+  }) async {
+    final DeadCodeAnalyzer analyzer =
+        DeadCodeAnalyzer(projectPath: projectPath, config: config);
+    final DeadCodeResult result = await analyzer.analyze();
+    _output.printDeadCodeAnalysis(result);
+
+    if (!result.hasDeadCode) {
+      exit(ExitCodes.success);
+    }
 
     if (failOnViolations) {
       exit(ExitCodes.violationsFound);
@@ -1166,6 +1438,9 @@ COMMANDS:
   clean        Remove unused / misplaced dependencies
   files        Find unreferenced / dead Dart files in lib/
   assets       Find unreferenced assets and missing declarations
+  why <pkg>    Trace dependency tree and direct code usage
+  transitives  Scan for undeclared transitive dependencies
+  deadcode     Find unused declarations and unreachable code
   group        Preview dependency categorization
   init         Initialize a default smartpub.yaml configuration file
   restore      Restore pubspec.yaml from backup
@@ -1176,6 +1451,7 @@ OPTIONS:
   --apply                  Apply changes automatically
   --interactive            Review and confirm changes interactively
   --delete                 Delete unused files found by smartpub files / assets
+  --declarations           Check for unused declarations during check
   --no-fail-on-violations  Exit 0 even when violations are found (warn-only)
   --config <path>          Path to custom config file (default: smartpub.yaml)
   --no-color               Disable colored output
@@ -1198,6 +1474,9 @@ EXAMPLES:
   smartpub files --delete                  # Safely delete dead Dart files
   smartpub assets                          # Find unused / missing assets
   smartpub assets --delete                 # Delete unused assets
+  smartpub why crypto                      # Trace why crypto is in your project
+  smartpub transitives                     # Check undeclared transitive imports
+  smartpub deadcode                        # Find unused functions & variables
 
   smartpub clean
   smartpub clean --interactive

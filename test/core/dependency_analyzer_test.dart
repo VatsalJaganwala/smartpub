@@ -87,5 +87,40 @@ dev_dependencies:
       expect(result.duplicates.map((DuplicateDependency d) => d.name),
           contains('shared_pkg'));
     });
+
+    test('detects packages used via conditional export and import stubs',
+        () async {
+      fixture.createPubspec(
+        dependencies: <String, String>{
+          'google_mlkit_text_recognition': '^0.13.0',
+          'ml_kit_web': '^1.0.0',
+          'unused_pkg': '^1.0.0',
+        },
+      );
+
+      fixture.createFile('lib/ml_kit_stub.dart', 'class MlKitStub {}\n');
+      fixture.createFile('lib/ml_kit.dart', '''
+export 'ml_kit_stub.dart'
+    if (dart.library.io) 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart'
+    if (dart.library.js_interop) 'package:ml_kit_web/ml_kit_web.dart';
+''');
+
+      final analyzer = DependencyAnalyzer();
+      final result = await analyzer.analyze();
+
+      final mlKitDep = result.dependencies.firstWhere(
+          (DependencyInfo d) => d.name == 'google_mlkit_text_recognition');
+      expect(mlKitDep.status, equals(DependencyStatus.used));
+      expect(mlKitDep.needsAction, isFalse);
+
+      final webDep = result.dependencies
+          .firstWhere((DependencyInfo d) => d.name == 'ml_kit_web');
+      expect(webDep.status, equals(DependencyStatus.used));
+      expect(webDep.needsAction, isFalse);
+
+      final unusedDep = result.dependencies
+          .firstWhere((DependencyInfo d) => d.name == 'unused_pkg');
+      expect(unusedDep.status, equals(DependencyStatus.unused));
+    });
   });
 }
