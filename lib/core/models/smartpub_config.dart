@@ -8,6 +8,8 @@ class SmartpubChecksConfig {
     this.unused = true,
     this.missing = true,
     this.promotions = true,
+    this.unusedFiles = true,
+    this.unusedAssets = true,
   });
 
   /// Check for unused dependencies
@@ -19,12 +21,23 @@ class SmartpubChecksConfig {
   /// Check for misplaced dependencies
   final bool promotions;
 
+  /// Check for unreferenced / dead Dart files in lib/
+  final bool unusedFiles;
+
+  /// Check for unreferenced assets and missing asset declarations
+  final bool unusedAssets;
+
   /// Parse from json Map
   factory SmartpubChecksConfig.fromJson(Map<dynamic, dynamic> json) {
     return SmartpubChecksConfig(
       unused: json['unused'] as bool? ?? true,
       missing: json['missing'] as bool? ?? true,
       promotions: json['promotions'] as bool? ?? true,
+      unusedFiles:
+          json['unused_files'] as bool? ?? json['unusedFiles'] as bool? ?? true,
+      unusedAssets: json['unused_assets'] as bool? ??
+          json['unusedAssets'] as bool? ??
+          true,
     );
   }
 }
@@ -34,6 +47,8 @@ class SmartpubConfig {
   const SmartpubConfig({
     this.ignore = const <String>[],
     this.exclude = const <String>[],
+    this.excludeAssets = const <String>[],
+    this.entrypoints = const <String>[],
     this.allowPins = false,
     this.failOnViolations = true,
     this.checks = const SmartpubChecksConfig(),
@@ -44,6 +59,12 @@ class SmartpubConfig {
 
   /// Directories/files to exclude from import scanning
   final List<String> exclude;
+
+  /// Asset patterns or files to exclude from asset scanning
+  final List<String> excludeAssets;
+
+  /// Custom entrypoint files to treat as reachability roots
+  final List<String> entrypoints;
 
   /// Whether to allow version pins without warnings
   final bool allowPins;
@@ -60,6 +81,11 @@ class SmartpubConfig {
       ignore: (json['ignore'] as List<dynamic>?)?.cast<String>() ??
           const <String>[],
       exclude: (json['exclude'] as List<dynamic>?)?.cast<String>() ??
+          const <String>[],
+      excludeAssets:
+          (json['exclude_assets'] as List<dynamic>?)?.cast<String>() ??
+              const <String>[],
+      entrypoints: (json['entrypoints'] as List<dynamic>?)?.cast<String>() ??
           const <String>[],
       allowPins: json['allow_pins'] as bool? ?? false,
       failOnViolations: json['fail_on_violations'] as bool? ?? true,

@@ -189,6 +189,28 @@ smartpub restore
 
 ---
 
+### `files`
+
+Detect unreachable / dead `.dart` files in `lib/`:
+
+```bash
+smartpub files
+smartpub files --delete   # Safely delete unused Dart files from disk
+```
+
+---
+
+### `assets`
+
+Detect unreferenced assets on disk and missing `pubspec.yaml` asset declarations:
+
+```bash
+smartpub assets
+smartpub assets --delete  # Safely delete unused asset files from disk
+```
+
+---
+
 ### `update`
 
 Update SmartPub to the latest version.
@@ -204,6 +226,7 @@ smartpub update
 ```text
 --apply                  Apply changes automatically
 --interactive            Review and confirm changes interactively
+--delete                 Delete unused files/assets found by files or assets
 --no-fail-on-violations  Exit 0 even when violations are found (warn-only mode)
 --no-color               Disable colored output (CI-friendly)
 --config <path>          Path to custom config file (default: smartpub.yaml)

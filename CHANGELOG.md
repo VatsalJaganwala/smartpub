@@ -1,6 +1,21 @@
 # 📄 Changelog
 ---
 
+### **[1.3.0] – 2026-12-06**
+
+#### ✨ What’s New
+
+* **Unused Dart Files Detection (`smartpub files`)**:
+  * Performs reachability graph analysis from project entrypoints (`main.dart`, `lib/<pkg>.dart`, `bin/`, `test/`, Flutter plugin metadata, and custom `entrypoints` in `smartpub.yaml`) to detect unreachable dead `.dart` files in `lib/`.
+  * Handles `part`/`part of`, conditional imports/exports, generated files (`*.g.dart`, `*.freezed.dart`), and circular imports safely.
+  * Supports `smartpub files --delete` to safely remove dead files from disk.
+* **Unused & Missing Assets Scanner (`smartpub assets`)**:
+  * Performs two-way asset hygiene scanning between `pubspec.yaml` `flutter.assets` declarations, files on disk, and code references.
+  * Handles resolution variants (`2.0x`, `3.0x`) and `exclude_assets` configuration in `smartpub.yaml`.
+  * Supports `smartpub assets --delete` to safely remove unreferenced assets and reports potential bundle size savings.
+
+---
+
 ### **[1.2.0] – 2026-12-06**
 
 #### ✨ What’s New
