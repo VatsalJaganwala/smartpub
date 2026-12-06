@@ -430,5 +430,73 @@ void main() {
         isNot(equals(CategoryTaxonomy.testing)),
       );
     });
+
+    test('prevents folder bleed, test bleed, and covers newly audited seeds',
+        () {
+      const PackageContext checkedYaml = PackageContext(
+        packageName: 'checked_yaml',
+        usedInLib: true,
+        pubCacheDescription:
+            'Generate more helpful exceptions when decoding YAML.',
+      );
+      expect(
+        classifier.classify(checkedYaml).primaryCategory,
+        equals(CategoryTaxonomy.utilities),
+      );
+
+      // Utility imported inside lib/ui/widgets/ should not flip to UI Components
+      const PackageContext clockInUi = PackageContext(
+        packageName: 'acme_clock_util',
+        usedInLib: true,
+        directoryTokens: <String>['ui', 'widgets'],
+        pubCacheDescription: 'Monotonic stopwatch and date time helper.',
+      );
+      expect(
+        classifier.classify(clockInUi).primaryCategory,
+        equals(CategoryTaxonomy.utilities),
+      );
+
+      // Runtime dependency also used in test/ must not become Testing
+      const PackageContext runtimeInTest = PackageContext(
+        packageName: 'acme_ffi_bridge',
+        isDevDependency: false,
+        usedInLib: true,
+        usedInTestOnly: false,
+        pubCacheDescription: 'Native C interop utilities.',
+      );
+      expect(
+        classifier.classify(runtimeInTest).primaryCategory,
+        isNot(equals(CategoryTaxonomy.testing)),
+      );
+
+      // Internal networking package with 'net' token
+      const PackageContext internalNet = PackageContext(
+        packageName: 'codewalk_net',
+        usedInLib: true,
+      );
+      expect(
+        classifier.classify(internalNet).primaryCategory,
+        equals(CategoryTaxonomy.networking),
+      );
+
+      expect(
+        classifier
+            .classify(const PackageContext(packageName: 'flare_flutter'))
+            .primaryCategory,
+        equals(CategoryTaxonomy.animation),
+      );
+      expect(
+        classifier
+            .classify(const PackageContext(packageName: 'liquid_swipe'))
+            .primaryCategory,
+        equals(CategoryTaxonomy.uiComponents),
+      );
+      expect(
+        classifier
+            .classify(const PackageContext(packageName: 'wakelock_plus'))
+            .primaryCategory,
+        equals(CategoryTaxonomy.utilities),
+      );
+    });
   });
 }

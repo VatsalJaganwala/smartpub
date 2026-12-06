@@ -14,10 +14,24 @@ import '../models/package_context.dart';
 /// Extracts per-dependency usage context and local pub-cache metadata.
 class PackageContextExtractor {
   /// Creates an extractor rooted at [projectPath].
-  PackageContextExtractor({this.projectPath = '.'});
+  PackageContextExtractor({
+    this.projectPath = '.',
+    String? pubCacheRoot,
+  }) : _pubCacheRoot = pubCacheRoot ?? _defaultPubCacheRoot();
 
   /// Project root directory.
   final String projectPath;
+
+  final String _pubCacheRoot;
+
+  static String _defaultPubCacheRoot() {
+    final String? envCache = Platform.environment['PUB_CACHE'];
+    if (envCache != null && envCache.isNotEmpty) return envCache;
+    final String home = Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'] ??
+        '.';
+    return p.join(home, '.pub-cache');
+  }
 
   /// Extract local context for [dependencies] without making network calls.
   Future<WorkspacePackageContexts> extract(
@@ -30,21 +44,27 @@ class PackageContextExtractor {
     final int totalImported = scan.importedPackages.length;
 
     for (final DependencyInfo dep in dependencies) {
-      final _PubCacheMeta meta =
-          await _readPubCacheMeta(packageRoots[dep.name]);
+      final String? resolvedRoot =
+          packageRoots[dep.name] ?? _findInLocalPubCache(dep.name);
+      final _PubCacheMeta meta = await _readPubCacheMeta(resolvedRoot);
       final _PackageScanStats? stats = scan.statsByPackage[dep.name];
+      final bool isDev = dep.section == DependencySection.devDependencies;
       final bool inLibOrBin =
           (stats?.usedInLib ?? false) || (stats?.usedInBin ?? false);
       final bool testOrToolOnly = !inLibOrBin &&
           ((stats?.usedInTest ?? false) || (stats?.usedInTool ?? false));
 
+      final List<String> dirTokens = isDev || testOrToolOnly
+          ? (stats?.directoryTokens.toList() ?? const <String>[])
+          : (stats?.runtimeDirectoryTokens.toList() ?? const <String>[]);
+
       contexts[dep.name] = PackageContext(
         packageName: dep.name,
-        isDevDependency: dep.section == DependencySection.devDependencies,
+        isDevDependency: isDev,
         importCount: stats?.importCount ?? 0,
         importingFileCount: stats?.files.length ?? 0,
         totalProjectImportedDeps: totalImported,
-        directoryTokens: stats?.directoryTokens.toList() ?? const <String>[],
+        directoryTokens: dirTokens,
         coImportedPackages:
             stats?.coImportedPackages.toList() ?? const <String>[],
         usedInLib: inLibOrBin,
@@ -209,7 +229,11 @@ class PackageContextExtractor {
               stats.putIfAbsent(pkg, _PackageScanStats.new);
           entry.importCount++;
           entry.files.add(relPath);
-          entry.directoryTokens.addAll(_extractDirTokens(relPath));
+          final Iterable<String> dirToks = _extractDirTokens(relPath);
+          entry.directoryTokens.addAll(dirToks);
+          if (!relPath.startsWith('test/')) {
+            entry.runtimeDirectoryTokens.addAll(dirToks);
+          }
 
           if (relPath.startsWith('lib/')) {
             entry.usedInLib = true;
@@ -222,9 +246,11 @@ class PackageContextExtractor {
           }
         }
 
-        // Record co-imported package neighbors within the same file.
+        // Record co-imported package neighbors within focused non-hub files.
         final Set<String> uniqueInFile = packagesInFile.toSet();
-        if (uniqueInFile.length > 1) {
+        if (uniqueInFile.length > 1 &&
+            uniqueInFile.length <= 4 &&
+            !_isHubFile(relPath)) {
           for (final String pkg in uniqueInFile) {
             final _PackageScanStats entry = stats[pkg]!;
             for (final String other in uniqueInFile) {
@@ -241,6 +267,40 @@ class PackageContextExtractor {
       statsByPackage: stats,
       importedPackages: importedPackages,
     );
+  }
+
+  bool _isHubFile(String relPath) {
+    final String base = p.posix.basename(relPath).toLowerCase();
+    return relPath.startsWith('test/') ||
+        base == 'main.dart' ||
+        base == 'app.dart' ||
+        base.startsWith('bootstrap');
+  }
+
+  /// Offline fallback: find an unpacked version of [packageName] in `PUB_CACHE`.
+  String? _findInLocalPubCache(String packageName) {
+    final Directory hostedDir =
+        Directory(p.join(_pubCacheRoot, 'hosted', 'pub.dev'));
+    if (!hostedDir.existsSync()) return null;
+
+    final String prefix = '$packageName-';
+    String? latestMatch;
+    try {
+      for (final FileSystemEntity entity in hostedDir.listSync()) {
+        if (entity is Directory) {
+          final String name = p.basename(entity.path);
+          if (name.startsWith(prefix)) {
+            if (latestMatch == null ||
+                name.compareTo(p.basename(latestMatch)) > 0) {
+              latestMatch = entity.path;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+    return latestMatch;
   }
 
   Iterable<String> _extractDirTokens(String relPath) sync* {
@@ -276,6 +336,7 @@ class _PackageScanStats {
   int importCount = 0;
   final Set<String> files = <String>{};
   final Set<String> directoryTokens = <String>{};
+  final Set<String> runtimeDirectoryTokens = <String>{};
   final Set<String> coImportedPackages = <String>{};
   bool usedInLib = false;
   bool usedInTest = false;

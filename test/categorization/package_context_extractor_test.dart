@@ -97,8 +97,10 @@ import 'package:custom_test/custom_test.dart';
 void main() {}
 ''');
 
-      final extractor =
-          PackageContextExtractor(projectPath: fixture.tempDir.path);
+      final extractor = PackageContextExtractor(
+        projectPath: fixture.tempDir.path,
+        pubCacheRoot: p.join(fixture.tempDir.path, 'empty_pub_cache'),
+      );
       final WorkspacePackageContexts snapshot = await extractor.extract(
         <DependencyInfo>[
           _dep('custom_net'),
@@ -132,8 +134,10 @@ void main() {}
       fixture.createPubspec(dependencies: <String, String>{'http': '^1.2.0'});
       fixture.createFile('lib/main.dart', "import 'package:http/http.dart';\n");
 
-      final extractor =
-          PackageContextExtractor(projectPath: fixture.tempDir.path);
+      final extractor = PackageContextExtractor(
+        projectPath: fixture.tempDir.path,
+        pubCacheRoot: p.join(fixture.tempDir.path, 'empty_pub_cache'),
+      );
       final WorkspacePackageContexts snapshot = await extractor.extract(
         <DependencyInfo>[
           _dep('http'),
@@ -143,6 +147,51 @@ void main() {}
       expect(snapshot.totalImportedCount, equals(1));
       expect(snapshot.contexts['http']?.importCount, equals(1));
       expect(snapshot.contexts['http']?.pubCacheTopics, isEmpty);
+    });
+
+    test('skips hub file co-imports and falls back to local pub cache dir',
+        () async {
+      fixture.createPubspec(
+        dependencies: <String, String>{
+          'firebase_core': '^2.0.0',
+          'custom_notify': '^1.0.0',
+        },
+      );
+
+      // Hub file main.dart imports both, should not bleed co-imports
+      fixture.createFile('lib/main.dart', '''
+import 'package:firebase_core/firebase_core.dart';
+import 'package:custom_notify/custom_notify.dart';
+void main() {}
+''');
+
+      // Simulate local PUB_CACHE directory without .dart_tool/package_config.json
+      final String mockPubCache =
+          p.join(fixture.tempDir.path, '.pub_cache_root');
+      final String hostedPkg =
+          p.join(mockPubCache, 'hosted', 'pub.dev', 'custom_notify-1.2.0');
+      Directory(hostedPkg).createSync(recursive: true);
+      File(p.join(hostedPkg, 'pubspec.yaml')).writeAsStringSync('''
+name: custom_notify
+version: 1.2.0
+description: Local notification helper.
+''');
+
+      final extractor = PackageContextExtractor(
+        projectPath: fixture.tempDir.path,
+        pubCacheRoot: mockPubCache,
+      );
+      final WorkspacePackageContexts snapshot = await extractor.extract(
+        <DependencyInfo>[
+          _dep('firebase_core'),
+          _dep('custom_notify'),
+        ],
+      );
+
+      final PackageContext notifyCtx = snapshot.contexts['custom_notify']!;
+      expect(notifyCtx.coImportedPackages, isEmpty);
+      expect(
+          notifyCtx.pubCacheDescription, equals('Local notification helper.'));
     });
   });
 }

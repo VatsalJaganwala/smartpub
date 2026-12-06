@@ -185,16 +185,19 @@ class LocalMlClassifier {
       }
     }
 
-    // 5. Co-imported package neighborhood context (propagates seed priors).
+    // 5. Co-imported package neighborhood context (light tie-breaker only).
     for (final String neighbor in context.coImportedPackages) {
       final String? neighborCategory =
           EmbeddedModelWeights.seedCategories[neighbor];
       if (neighborCategory != null && scores.containsKey(neighborCategory)) {
-        scores[neighborCategory] = scores[neighborCategory]! + 1.3;
+        scores[neighborCategory] = scores[neighborCategory]! + 0.4;
       }
     }
 
     // 6. Section & usage-footprint priors.
+    final bool hasTestingDep = context.pubCacheDependencies.any(
+      (String d) => d == 'flutter_test' || d == 'test_api',
+    );
     if (context.isDevDependency) {
       scores[CategoryTaxonomy.testing] = scores[CategoryTaxonomy.testing]! +
           (context.usedInTestOnly ? 2.2 : 0.8);
@@ -203,11 +206,10 @@ class LocalMlClassifier {
     } else if (context.usedInTestOnly && !context.usedInLib) {
       scores[CategoryTaxonomy.testing] =
           scores[CategoryTaxonomy.testing]! + 1.4;
-    } else if (seedCategory != CategoryTaxonomy.testing) {
-      // Regular dependencies used in lib/ rarely belong to Testing; dampen
-      // incidental 'test' mentions from README/description boilerplate.
-      scores[CategoryTaxonomy.testing] =
-          scores[CategoryTaxonomy.testing]! * 0.25;
+    } else if (seedCategory != CategoryTaxonomy.testing && !hasTestingDep) {
+      // Runtime `dependencies` used in lib/ must not be classified as Testing
+      // due to incidental test imports or README testing sections.
+      scores[CategoryTaxonomy.testing] = 0.0;
     }
 
     if (context.hasExecutables && !context.usedInLib) {
@@ -278,8 +280,17 @@ class LocalMlClassifier {
     for (final String topic in context.pubCacheTopics) {
       addTokens(topic, 2.4);
     }
+    const Set<String> genericUiFolders = <String>{
+      'widgets',
+      'screens',
+      'pages',
+      'features',
+      'presentation',
+    };
     for (final String dirTok in context.directoryTokens) {
-      addTokens(dirTok, 2.0);
+      if (!genericUiFolders.contains(dirTok)) {
+        addTokens(dirTok, 0.8);
+      }
     }
     if (context.pubCacheDescription.isNotEmpty) {
       addTokens(context.pubCacheDescription, 1.4);

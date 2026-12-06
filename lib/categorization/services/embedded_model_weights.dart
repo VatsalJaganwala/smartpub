@@ -87,6 +87,12 @@ class EmbeddedModelWeights {
     'flex_color_scheme': CategoryTaxonomy.uiComponents,
     'flutter_html': CategoryTaxonomy.uiComponents,
     'flutter_markdown': CategoryTaxonomy.uiComponents,
+    'qr_flutter': CategoryTaxonomy.uiComponents,
+    'xterm': CategoryTaxonomy.uiComponents,
+    'flutter_expandable_fab': CategoryTaxonomy.uiComponents,
+    'iconsax_plus': CategoryTaxonomy.uiComponents,
+    'liquid_swipe': CategoryTaxonomy.uiComponents,
+    'random_color': CategoryTaxonomy.uiComponents,
 
     // Navigation
     'go_router': CategoryTaxonomy.navigation,
@@ -116,6 +122,7 @@ class EmbeddedModelWeights {
     // Animation
     'lottie': CategoryTaxonomy.animation,
     'rive': CategoryTaxonomy.animation,
+    'flare_flutter': CategoryTaxonomy.animation,
     'flutter_animate': CategoryTaxonomy.animation,
     'animations': CategoryTaxonomy.animation,
 
@@ -152,6 +159,8 @@ class EmbeddedModelWeights {
     'permission_handler': CategoryTaxonomy.mediaCamera,
     'speech_to_text': CategoryTaxonomy.mediaCamera,
     'health': CategoryTaxonomy.mediaCamera,
+    'file_selector': CategoryTaxonomy.mediaCamera,
+    'zxing_lib': CategoryTaxonomy.mediaCamera,
 
     // ML & AI
     'google_mlkit_text_recognition': CategoryTaxonomy.mlAi,
@@ -192,9 +201,16 @@ class EmbeddedModelWeights {
     'auto_route_generator': CategoryTaxonomy.developmentTools,
     'flutter_launcher_icons': CategoryTaxonomy.developmentTools,
     'flutter_native_splash': CategoryTaxonomy.developmentTools,
-    'checked_yaml': CategoryTaxonomy.developmentTools,
 
     // Utilities
+    'checked_yaml': CategoryTaxonomy.utilities,
+    'ffi': CategoryTaxonomy.utilities,
+    'clock': CategoryTaxonomy.utilities,
+    'restart_app': CategoryTaxonomy.utilities,
+    'rapidfuzz': CategoryTaxonomy.utilities,
+    'flutter_local_notifications': CategoryTaxonomy.utilities,
+    'workmanager': CategoryTaxonomy.utilities,
+    'wakelock_plus': CategoryTaxonomy.utilities,
     'archive': CategoryTaxonomy.utilities,
     'platform': CategoryTaxonomy.utilities,
     'in_app_purchase': CategoryTaxonomy.utilities,
@@ -293,6 +309,7 @@ class EmbeddedModelWeights {
       'request': 1.8,
       'requests': 1.8,
       'endpoint': 2.2,
+      'net': 2.8,
     },
     CategoryTaxonomy.database: <String, double>{
       'database': 3.5,
@@ -355,6 +372,9 @@ class EmbeddedModelWeights {
       'responsive': 2.2,
       'layout': 2.2,
       'toast': 2.6,
+      'swipe': 2.6,
+      'color': 2.4,
+      'colors': 2.4,
     },
     CategoryTaxonomy.navigation: <String, double>{
       'router': 3.5,
@@ -403,6 +423,7 @@ class EmbeddedModelWeights {
       'animated': 3.0,
       'lottie': 3.6,
       'rive': 3.4,
+      'flare': 3.4,
       'keyframe': 3.2,
       'spring': 2.8,
       'physics': 2.4,
@@ -558,6 +579,11 @@ class EmbeddedModelWeights {
       'localization': 2.8,
       'ansi': 2.4,
       'console': 2.0,
+      'wakelock': 2.8,
+      'clock': 3.0,
+      'stopwatch': 3.0,
+      'ffi': 3.2,
+      'interop': 2.6,
     },
   };
 }
